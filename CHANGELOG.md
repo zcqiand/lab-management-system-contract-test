@@ -9,8 +9,8 @@
 - test(inspection-dictionary): rules 标准三件套 target 接线（2026-11-23 直连批
   SDD Task 2，rules 7400018 三件套端点的 CT 同步收口，suite 硬约束 §2）。①覆盖
   盘点：三件套 11 个方法面（standards/parameters 各 GET list+POST+PUT+DELETE、
-  standard-parameter links GET/POST/DELETE）既有断言 I09-I12/I14-I16/I20/I30/I31
-  全覆盖——零新增断言。②target 分面接线：rules 只实现三件套面（specialties/
+  standard-parameter links GET/POST/DELETE）既有断言 I09-I12/I13-I16/I20/I30/I31
+  全覆盖（I13=standards GET list，首条漏计补正）——零新增断言。②target 分面接线：rules 只实现三件套面（specialties/
   objects/specialty-object/object-parameter/object-standard links 未落地=Fastify
   404，R3+ 收敛挂账），两文件新增 `targetsWithoutRules` 剔除集——非三件套 describe
   的 target 集剔除 rules，三件套 describe 用全量 selected targets（rules 与
@@ -19,6 +19,9 @@
   （2026-11-23，rules=5214 Task 1 新代码，`npx --no -- vitest run` 形状）+
   L3 `npx --no -- tsc --noEmit` exit 0。兄弟仓同步清单：无（仅 CT 侧接线，
   shared 契约未动）。
+  搭车（2026-11-24 直连批 SDD Task 7，T2 审查裁定随批补）：两测试文件
+  `targetsWithoutRules` 剔除处各补注释一行——过滤后 targets <2 时骨架比对空转
+  （compareBodies 对 probes<2 返回 []，src/compare.ts），纯注释零断言改动。
 
 - test(fk-chain): 写端点前置链收口（2026-11-22 live 复验 31 失败 A/C 类 CT 侧欠账）。
   ① 新增 `src/chains.ts` 自建前置链 helper：contract → receipt → sample 三段式

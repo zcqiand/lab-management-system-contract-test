@@ -34,6 +34,8 @@ const live = targets.length >= 2;
 // （Fastify 404，R3+ 收敛挂账），这些 describe 的 target 集剔除 rules；
 // 三件套 describe 用全量 selected targets（含 rules，与 nextjs 迁移参照对比）。
 const targetsWithoutRules = targets.filter((t) => t.name !== "rules");
+// 注：过滤后 targets <2 时骨架比对空转（compareBodies 对 probes<2 返回 []）——
+// 剔除集只影响比对 oracle 数，不影响 200/envelope 断言面。
 
 function assertPageList(probes: Probe[], label: string) {
   for (const p of probes) {
