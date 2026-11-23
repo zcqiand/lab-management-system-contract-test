@@ -28,9 +28,12 @@ const targets: Target[] = selectedTargets();
 const live = targets.length >= 2;
 // rules（X18，2026-11-23 标准三件套直连批）只实现 parameters/standards 字典 CRUD +
 // standard-parameter links——specialties/objects/其余三 links 未落地（Fastify 404，
-// R3+ 收敛挂账），这些 describe 的 target 集剔除 rules；三件套 describe 用全量
-// selected targets（含 rules，与 nextjs 迁移参照对比）。
+// R3+ 收敛挂账），这些 describe 的 target 集剔除 rules。
+// 终审修3（2026-11-24）：nextjs 迁移域 30 路由物理删除（直连批 T6——浏览器直连
+// rules 5214），三件套写端点在 nextjs 已 404 不再是活目标——三件套 describe 的
+// target 集同步剔除 nextjs（留驻域仍含 nextjs）。
 const targetsWithoutRules = targets.filter((t) => t.name !== "rules");
+const targetsWithoutNextjs = targets.filter((t) => t.name !== "nextjs");
 // 注：过滤后 targets <2 时骨架比对空转（compareBodies 对 probes<2 返回 []）——
 // 剔除集只影响比对 oracle 数，不影响写路径状态码断言面。
 
@@ -228,7 +231,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I10 POST /api/inspection/parameters 四方比对 / M04.F07.I03",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutNextjs) {
       it(`${target.name} 创 parameter → 200`, async () => {
         const code = uniqueName("ct-prm");
         const r = await probeRequest(target, {
@@ -264,7 +267,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I11 PUT /api/inspection/parameters/{code} 四方比对 / M04.F07.I04",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutNextjs) {
       it(`${target.name} 改 name → 200`, async () => {
         const code = bucket("parameters").get(target.name);
         if (!code) throw new Error(`${target.name} parameter 未创建`);
@@ -286,7 +289,7 @@ describe.skipIf(!live)(
   "M96.F02.I12 DELETE /api/inspection/parameters/{code} 四方比对 / M04.F08.I02",
   () => {
     it("parameter 删除 → 200/204", async () => {
-      for (const target of targets) {
+      for (const target of targetsWithoutNextjs) {
         const code = bucket("parameters").get(target.name);
         if (!code) continue;
         const r = await probeRequest(target, {
@@ -307,7 +310,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I14 POST /api/inspection/standards 四方比对 / M04.F08.I04",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutNextjs) {
       it(`${target.name} 创 standard → 200`, async () => {
         const code = uniqueName("ct-std");
         const r = await probeRequest(target, {
@@ -337,7 +340,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I15 PUT /api/inspection/standards/{code} 四方比对 / M06.F02.I02",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutNextjs) {
       it(`${target.name} 改 name → 200`, async () => {
         const code = bucket("standards").get(target.name);
         if (!code) throw new Error(`${target.name} standard 未创建`);
@@ -359,7 +362,7 @@ describe.skipIf(!live)(
   "M96.F02.I16 DELETE /api/inspection/standards/{code} 四方比对 / M06.F02.I03",
   () => {
     it("standard 删除 → 200/204", async () => {
-      for (const target of targets) {
+      for (const target of targetsWithoutNextjs) {
         const code = bucket("standards").get(target.name);
         if (!code) continue;
         const r = await probeRequest(target, {
@@ -588,7 +591,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I30 POST /api/inspection/links/standard-parameter 四方比对 / M06.F05.I05",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutNextjs) {
       it(`${target.name} link(STD, PRM) → 200/204`, async () => {
         const r = await probeRequest(target, {
           method: "POST",
@@ -610,7 +613,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I31 DELETE /api/inspection/links/standard-parameter 四方比对 / M03.F03.I08",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutNextjs) {
       it(`${target.name} unlink(STD, PRM) → 200/204`, async () => {
         // 共库防毒化：先 link（upsert）保证本目标有行可删（见 I22 注）。
         await probeRequest(target, {

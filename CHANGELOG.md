@@ -6,6 +6,24 @@
 
 ## [Unreleased]
 
+- test(rules 迁移域): nextjs 目标面退役（终审修3，2026-11-24 直连批
+  final-review Important 1）。nextjs 迁移域 30 路由物理删除（直连批 T6——浏览器
+  直连 rules 5214）后 nextjs 不再是该域活目标，CT 打必 404 假红：①六域 12 文件
+  （calculation-methods / technical-requirements / param-interfaces /
+  report-name-interfaces / report-names / inspection-catalog 各读+写）target 集
+  [nextjs,rules] → 收窄 rules 单目标（calc.test.ts 先例），live 阈值随单目标降
+  >=1（终审报告记「六迁移域测试文件」，实盘 12 文件=六域×读写，按超集收口）。
+  ②inspection-dictionary 两文件三件套 describe（standards/parameters/
+  standard-parameter links，I09/I13/I20 + 写面 I10-I12/I14-I16/I30/I31）新增
+  `targetsWithoutNextjs` 剔除集（留驻域 specialties/objects/其余 links 仍含
+  nextjs）；③两个 nextjs 专属派生 id 断言面平移 rules（cr-/tr- 派生 rules
+  src/routes 同款实现，断言不死）。验证：L3 `npx --no -- tsc --noEmit` exit 0 +
+  L2 `node scripts/check_ssot_coverage.mjs` exit 0 + L4 `npx --no -- vitest run`
+  全绿（live 面 CONTRACT_TARGETS 定向跑法见 docs/conventions/
+  contract-test-run-live.md，本批未起后端）。兄弟仓同步清单：suite 根
+  docs/conventions/contract-test-run-live.md rules 节 target 定格描述同步
+  （另 commit）；nextjs 仓 T6 删路由先行（直连批内）。
+
 - test(inspection-dictionary): rules 标准三件套 target 接线（2026-11-23 直连批
   SDD Task 2，rules 7400018 三件套端点的 CT 同步收口，suite 硬约束 §2）。①覆盖
   盘点：三件套 11 个方法面（standards/parameters 各 GET list+POST+PUT+DELETE、

@@ -26,10 +26,12 @@ const PATH_LINK_STANDARD = "/api/report-names/links/standard";
 const PATH_LINK_PARAMETER = "/api/report-names/links/parameter";
 
 const targets: Target[] = selectedTargets().filter((t) =>
-  // R2（REQ-2026-043）：五域 target 定格 [nextjs, rules]——nextjs=迁移参照，rules=canonical
-  ["nextjs", "rules"].includes(t.name),
+  // 终审修3（2026-11-24）：nextjs 迁移域 30 路由物理删除（直连批 T6——浏览器
+  // 直连 rules 5214），nextjs 不再是本域活目标（打必 404 假红）——target 收窄
+  // 到 rules canonical（calc.test.ts 单目标先例）；live 阈值随单目标降 >=1。
+  t.name === "rules",
 );
-const live = targets.length >= 2;
+const live = targets.length >= 1;
 
 const DROP_404 = [
   "code",

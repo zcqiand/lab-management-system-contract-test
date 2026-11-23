@@ -21,10 +21,12 @@ const PATH_DETAIL =
   "/api/technical-requirements/00000000-0000-0000-0000-00000000dead/00000000-0000-0000-0000-00000000dead/00000000-0000-0000-0000-00000000dead";
 
 const targets: Target[] = selectedTargets().filter((t) =>
-  // R2（REQ-2026-043）：五域 target 定格 [nextjs, rules]——nextjs=迁移参照，rules=canonical
-  ["nextjs", "rules"].includes(t.name),
+  // 终审修3（2026-11-24）：nextjs 迁移域 30 路由物理删除（直连批 T6——浏览器
+  // 直连 rules 5214），nextjs 不再是本域活目标（打必 404 假红）——target 收窄
+  // 到 rules canonical（calc.test.ts 单目标先例）；live 阈值随单目标降 >=1。
+  t.name === "rules",
 );
-const live = targets.length >= 2;
+const live = targets.length >= 1;
 
 describe.skipIf(!live)(
   `M96.F02.I01 GET ${PATH_LIST} 四方比对 / M01.F05.I01`,
@@ -59,15 +61,16 @@ describe.skipIf(!live)(
       ).toEqual([]);
     });
 
-    // 表无 id 列——nextjs list 行附加派生 id `tr-<obj>-<param>-<std>`（契约注记
+    // 表无 id 列——list 行附加派生 id `tr-<obj>-<param>-<std>`（契约注记
     // lab nextjs data-entry/models/types.ts，与该仓 POST/single 同形）。lab 前端
     // req_select 以 r.id 为 option 锚，缺失=下拉恒「——」（2026-11-22 上屏发现，
-    // B1 迁移丢失）。按 target 收窄到 nextjs：其余栈无此面，跨栈对齐挂账另批
-    // （候选：shared 契约正式收编派生 id / 各栈补齐 / 前端本地推导）。
-    it("nextjs list 行带派生 id=tr-<obj>-<param>-<std>", () => {
-      const nx = probes.find((p) => p.target === "nextjs");
+    // B1 迁移丢失）。终审修3：nextjs 路由已删，rules canonical 同款派生
+    // （src/routes/technical-requirements.ts）——断言面平移到 rules：其余栈无此面，
+    // 跨栈对齐挂账另批（候选：shared 契约正式收编派生 id / 各栈补齐 / 前端本地推导）。
+    it("rules list 行带派生 id=tr-<obj>-<param>-<std>", () => {
+      const nx = probes.find((p) => p.target === "rules");
       if (!nx) return;
-      expect(Array.isArray(nx.body), "nextjs list 应是数组").toBe(true);
+      expect(Array.isArray(nx.body), "rules list 应是数组").toBe(true);
       const rows = nx.body as Array<Record<string, string>>;
       expect(rows.length, "种子面应非空").toBeGreaterThan(0);
       for (const r of rows.slice(0, 5)) {
