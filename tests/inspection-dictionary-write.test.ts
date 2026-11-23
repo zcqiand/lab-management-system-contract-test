@@ -26,6 +26,11 @@ const SEED_STANDARD = "GB 13788-2024";
 
 const targets: Target[] = selectedTargets();
 const live = targets.length >= 2;
+// rules（X18，2026-11-23 标准三件套直连批）只实现 parameters/standards 字典 CRUD +
+// standard-parameter links——specialties/objects/其余三 links 未落地（Fastify 404，
+// R3+ 收敛挂账），这些 describe 的 target 集剔除 rules；三件套 describe 用全量
+// selected targets（含 rules，与 nextjs 迁移参照对比）。
+const targetsWithoutRules = targets.filter((t) => t.name !== "rules");
 
 interface DictCtx {
   ids: Map<string, Map<string, string>>;
@@ -66,7 +71,7 @@ describe.skipIf(!live)(
       clearCleanups();
     }, 30_000);
 
-    for (const target of targets) {
+    for (const target of targetsWithoutRules) {
       it(`${target.name} 创 specialty → 200`, async () => {
         const code = uniqueName("ct-sp");
         const r = await probeRequest(target, {
@@ -98,7 +103,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I03 PUT /api/inspection/specialties/{code} 四方比对 / M01.F04.I02",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutRules) {
       it(`${target.name} 改 name → 200`, async () => {
         const code = bucket("specialties").get(target.name);
         if (!code) throw new Error(`${target.name} specialty 未创建`);
@@ -120,7 +125,7 @@ describe.skipIf(!live)(
   "M96.F02.I04 DELETE /api/inspection/specialties/{code} 四方比对 / M01.F04.I01",
   () => {
     it("specialty 删除 → 200/204", async () => {
-      for (const target of targets) {
+      for (const target of targetsWithoutRules) {
         const code = bucket("specialties").get(target.name);
         if (!code) continue;
         const r = await probeRequest(target, {
@@ -141,7 +146,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I06 POST /api/inspection/objects 四方比对 / M04.F06.I02",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutRules) {
       it(`${target.name} 创 object → 200`, async () => {
         const code = uniqueName("ct-obj");
         const r = await probeRequest(target, {
@@ -178,7 +183,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I07 PUT /api/inspection/objects/{code} 四方比对 / M04.F06.I03",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutRules) {
       it(`${target.name} 改 name → 200`, async () => {
         const code = bucket("objects").get(target.name);
         if (!code) throw new Error(`${target.name} object 未创建`);
@@ -200,7 +205,7 @@ describe.skipIf(!live)(
   "M96.F02.I08 DELETE /api/inspection/objects/{code} 四方比对 / M04.F06.I04",
   () => {
     it("object 删除 → 200/204", async () => {
-      for (const target of targets) {
+      for (const target of targetsWithoutRules) {
         const code = bucket("objects").get(target.name);
         if (!code) continue;
         const r = await probeRequest(target, {
@@ -375,7 +380,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I21 POST /api/inspection/links/specialty-object 四方比对 / M06.F02.I04",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutRules) {
       it(`${target.name} link(SP01, OBJ-SP01-P1) → 200/204`, async () => {
         const r = await probeRequest(target, {
           method: "POST",
@@ -397,7 +402,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I22 DELETE /api/inspection/links/specialty-object 四方比对 / M06.F08.I06",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutRules) {
       it(`${target.name} unlink(SP01, OBJ-SP01-P1) → 200/204`, async () => {
         // 3 真后端共库（lab_dev）：SB 的 unlink 先删共享行会毒化 ASP 的首次 unlink
         // （sequential SB→ASP），故 unlink 测试自足地先 link（upsert）保证本目标有行可删。
@@ -442,7 +447,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I24 POST /api/inspection/links/object-parameter 四方比对 / M06.F07.I04",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutRules) {
       it(`${target.name} link(OBJ, PRM) → 200/204`, async () => {
         const r = await probeRequest(target, {
           method: "POST",
@@ -466,7 +471,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I25 DELETE /api/inspection/links/object-parameter 四方比对 / M06.F07.I05",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutRules) {
       it(`${target.name} unlink(OBJ, PRM) → 200/204`, async () => {
         // 共库防毒化：先 link（upsert）保证本目标有行可删（见 I22 注）。
         await probeRequest(target, {
@@ -511,7 +516,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I27 POST /api/inspection/links/object-standard 四方比对 / M06.F05.I03",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutRules) {
       it(`${target.name} link(OBJ, STD, role=judgment) → 200/204`, async () => {
         const r = await probeRequest(target, {
           method: "POST",
@@ -534,7 +539,7 @@ describe.skipIf(!live)(
 describe.skipIf(!live)(
   "M96.F02.I28 DELETE /api/inspection/links/object-standard 四方比对 / M06.F05.I04",
   () => {
-    for (const target of targets) {
+    for (const target of targetsWithoutRules) {
       it(`${target.name} unlink(OBJ, STD, role=judgment) → 200/204`, async () => {
         // 共库防毒化：先 link（upsert）保证本目标有行可删（见 I22 注）。
         await probeRequest(target, {
