@@ -1,14 +1,26 @@
-// M06.F10 — /api/calc evaluate + records 复现 CT（R2 Task 12 Step 3，REQ-2026-043）。
+// M06.F10 — /api/calc evaluate + records 复现 CT（R2 Task 12 Step 3，REQ-2026-043；
+// 2026-11-24 evaluate 查找式改形重写——spec
+// xr-code-suite/docs/superpowers/specs/2026-11-24-calc-evaluate-lookup-design.md
+// 裁定 1/2/3/4）。
 //
 // SSOT: calc.tsp M06.F10 公式求值与记录复现。
 // target 定格 [rules]：calc 归 rules canonical（R2 裁定——verdict 归服务），
 // nextjs 无 calc 路由（src/app/api 下无 calc 目录）→ 单目标不比对
 // （compareAll 单目标 no-op），断言按规则仓行为直接钉死；nextjs calc 面
 // 若未来落契约，target 扩容另批。
-import { beforeAll, describe, expect, it } from "vitest";
+//
+// 查找式 wire：请求只带 {parameterCode, testingStandardCode, contexts, sample?}；
+// formula/守卫旗标/techReq 全服务端读 calc_methods 行（param+std，obj 升序首个；
+// 无行/formula 空 → 404 CALC_METHOD_NOT_FOUND；旧形状 formula 键 → 400）。
+// 种子锚（live 库=shared/seeds 镜像）：IP-0568 + GB/T 1596-2017 formula 行
+// `IP-0621 + IP-0622 + IP-0623`（conditions 带 resultNonNegative 旗标，
+// OBJ-SP01-P7）+ techReq ≥70 verified（sortOrder 首行）。
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { probeAllRequest, probeAnonymous } from "../src/http.js";
+import { probeAllRequest, probeAnonymous, probeRequest } from "../src/http.js";
 import { withLiveExecSuite } from "../src/live-floor.js";
+import { registerCleanup, runCleanups } from "../src/teardown.js";
+import { uniqueName } from "../src/unique.js";
 import { type Target, selectedTargets } from "../src/targets.js";
 
 const PATH_EVAL = "/api/calc/evaluate";
@@ -16,13 +28,25 @@ const PATH_EVAL = "/api/calc/evaluate";
 const PATH_RECORD_MISSING =
   "/api/calc/records/00000000-0000-0000-0000-00000000dead";
 
+// 查找式种子锚：formula 行 + techReq ≥70（OBJ-SP01-P7 域）——shared/seeds 直引面
+const SEED_PARAM = "IP-0568";
+const SEED_STD = "GB/T 1596-2017";
+const POS_CONTEXTS = [
+  { "IP-0621": 70.5, "IP-0622": 5.2, "IP-0623": 12.1 }, // 合成 87.8 ≥ 70
+];
+const NEG_CONTEXTS = [
+  { "IP-0621": -20, "IP-0622": 5, "IP-0623": 5 }, // 合成 -10（旗标行负值）
+];
+
 const targets: Target[] = selectedTargets().filter((t) =>
   // R2（REQ-2026-043）：calc 归 rules canonical；nextjs 无 calc 路由
   ["rules"].includes(t.name),
 );
 const live = targets.length >= 1;
 
-describe.skipIf(!live)(`M06.F10.I01 POST ${PATH_EVAL} 四方比对`, () => {
+describe.skipIf(!live)(
+  `M06.F10.I01 POST ${PATH_EVAL} 四方比对 / 查找式改形（选行+守卫+sample 过滤）`,
+  () => {
   let probe: { target: string; status: number; body: unknown };
 
   beforeAll(async (ctx) => {
@@ -31,33 +55,60 @@ describe.skipIf(!live)(`M06.F10.I01 POST ${PATH_EVAL} 四方比对`, () => {
         method: "POST",
         path: PATH_EVAL,
         body: {
-          formula: "avg(R1, R2, R3)",
-          contexts: [
-            { R1: 33, R2: 34, R3: 35 },
-            { R1: 30, R2: 31, R3: 32 },
-          ],
-          techReq: { comparison: "≥", minValue: 30 },
+          parameterCode: SEED_PARAM,
+          testingStandardCode: SEED_STD,
+          contexts: POS_CONTEXTS,
         },
       }),
     );
     probe = probes[0]!;
   }, 60_000);
 
-  it("rules 返回 200", () => {
+  it("rules 返回 200（请求不带 formula/techReq——全服务端读）", () => {
     expect(probe.status, `rules 期望 200 实得 ${probe.status}`).toBe(200);
   });
 
-  it("CalcEvaluationResult：strengths/mean/verdict/errors 确定性断言", () => {
+  it("CalcEvaluationResult：strengths/mean 与种子行公式预期一致 + verdict 非空", () => {
     const body = probe.body as {
       strengths: (number | null)[];
       mean: number | null;
       errors: unknown[];
       verdict: string;
     };
-    expect(body.strengths).toEqual([34, 31]); // 无效组 null 非 0；这里全有效
-    expect(body.mean).toBeCloseTo(32.5, 6); // 有效组全精度均值，引擎不修约
+    expect(body.strengths).toEqual([87.8]); // 70.5+5.2+12.1
+    expect(body.mean).toBeCloseTo(87.8, 6);
     expect(body.errors).toEqual([]);
-    expect(body.verdict).toBe("合格"); // 服务侧 autoVerdict（≥30）
+    expect(body.verdict).toBe("合格"); // 服务侧 techReq ≥70 首行（verified+sortOrder）
+  });
+
+  it("无行 param → 404 CALC_METHOD_NOT_FOUND（选行空集）", async () => {
+    const probes = await withLiveExecSuite("calc-eval-404", () =>
+      probeAllRequest(targets, {
+        method: "POST",
+        path: PATH_EVAL,
+        body: {
+          parameterCode: "IP-NONE",
+          testingStandardCode: SEED_STD,
+          contexts: POS_CONTEXTS,
+        },
+      }),
+    );
+    const p = probes[0]!;
+    expect(p.status, `rules 期望 404 实得 ${p.status}`).toBe(404);
+    expect((p.body as { code?: string }).code).toBe("CALC_METHOD_NOT_FOUND");
+  });
+
+  it("旧形状 formula 键（请求键退役）→ 400 VALIDATION_ERROR", async () => {
+    const probes = await withLiveExecSuite("calc-eval-400", () =>
+      probeAllRequest(targets, {
+        method: "POST",
+        path: PATH_EVAL,
+        body: { formula: "avg(R1, R2)", contexts: [{ R1: 1, R2: 2 }] },
+      }),
+    );
+    const p = probes[0]!;
+    expect(p.status, `rules 期望 400 实得 ${p.status}`).toBe(400);
+    expect((p.body as { code?: string }).code).toBe("VALIDATION_ERROR");
   });
 });
 
@@ -91,23 +142,13 @@ describe.skipIf(!live)(
   },
 );
 
-// 负值物理有效性守卫（2026-11-24 人批「② +① 执行」，spec
-// xr-code-suite/docs/superpowers/specs/2026-11-24-calc-negative-guard-design.md
-// 裁定 3/5）：evaluate 请求体带 resultNonNegative=true 且求值结果为负 ⇒
-// errors 追加 NEGATIVE_RESULT + verdict 强制 ""（mean 照实返回不抹零）；
-// 无旗标同输入零行为变化（纯数学判定面不动——守卫只挂旗标行）。
+// 负值物理有效性守卫（2026-11-24 人批；查找式改形后旗标服务端读
+// method.conditions——请求不可伪造，旧 resultNonNegative 请求键钉法退役）：
+// 种子 IP-0568 行带旗标，负值 contexts ⇒ errors 追加 NEGATIVE_RESULT +
+// verdict 强制 ""（mean 照实返回不抹零）；正值同输入零守卫行为。
 describe.skipIf(!live)(
-  `M06.F10.I01 ${PATH_EVAL} 负值守卫（resultNonNegative）`,
+  `M06.F10.I01 ${PATH_EVAL} 负值守卫（查找链，旗标服务端读）`,
   () => {
-    // techReq（-5 ≤ 0 ⇒ 合格；≤ 走 maxValue，autoVerdict 镜像语义）双请求都带：
-    // 带旗标者 verdict 强制空可归因守卫（否则 autoVerdict 同判合格），
-    // 不带旗标者钉「纯数学判定面零行为变化」。
-    const NEG_BODY = {
-      formula: "V44 / V43",
-      contexts: [{ V44: -5, V43: 10 }],
-      techReq: { comparison: "≤", maxValue: 0 },
-    };
-
     let probeGuard: { target: string; status: number; body: unknown };
     let probeUnguarded: { target: string; status: number; body: unknown };
 
@@ -116,17 +157,29 @@ describe.skipIf(!live)(
         probeAllRequest(targets, {
           method: "POST",
           path: PATH_EVAL,
-          body: { ...NEG_BODY, resultNonNegative: true },
+          body: {
+            parameterCode: SEED_PARAM,
+            testingStandardCode: SEED_STD,
+            contexts: NEG_CONTEXTS,
+          },
         }),
       );
       probeGuard = probes[0]!;
-      const unguarded = await withLiveExecSuite(ctx.name, () =>
-        probeAllRequest(targets, { method: "POST", path: PATH_EVAL, body: NEG_BODY }),
+      const unguarded = await withLiveExecSuite(ctx.name + "-pos", () =>
+        probeAllRequest(targets, {
+          method: "POST",
+          path: PATH_EVAL,
+          body: {
+            parameterCode: SEED_PARAM,
+            testingStandardCode: SEED_STD,
+            contexts: POS_CONTEXTS,
+          },
+        }),
       );
       probeUnguarded = unguarded[0]!;
     }, 60_000);
 
-    it("带旗标负值 → 200 + errors 含 NEGATIVE_RESULT", () => {
+    it("旗标行负值 → 200 + errors 含 NEGATIVE_RESULT", () => {
       expect(
         probeGuard.status,
         `rules 期望 200 实得 ${probeGuard.status}`,
@@ -142,20 +195,130 @@ describe.skipIf(!live)(
       ).toBe(true);
     });
 
-    it("带旗标负值 → mean 照实返回负值 + verdict 强制空串", () => {
+    it("旗标行负值 → mean 照实返回负值 + verdict 强制空串", () => {
       const body = probeGuard.body as { mean: number | null; verdict: string };
       expect(body.mean, "mean 照实返回不抹零").toBeLessThan(0);
       expect(body.verdict, "守卫强制 verdict 空（阻断判定不阻断录入）").toBe("");
     });
 
-    it("无旗标同输入 → 零行为变化（verdict 照旧判定）", () => {
+    it("旗标行正值同输入 → 零守卫行为（verdict 照旧判定；请求无旗标键）", () => {
       expect(
         probeUnguarded.status,
         `rules 期望 200 实得 ${probeUnguarded.status}`,
       ).toBe(200);
       const body = probeUnguarded.body as { errors: unknown[]; verdict: string };
       expect(body.errors).toEqual([]);
-      expect(body.verdict, "-5 ≤ 0 纯数学判定照旧").toBe("合格");
+      expect(body.verdict, "87.8 ≥ 70 照旧判定").toBe("合格");
     });
+
+    it("退役键 resultNonNegative 请求携带被忽略（旗标服务读，不可伪造）", async () => {
+      const probes = await withLiveExecSuite("calc-guard-legacy", () =>
+        probeAllRequest(targets, {
+          method: "POST",
+          path: PATH_EVAL,
+          body: {
+            parameterCode: SEED_PARAM,
+            testingStandardCode: SEED_STD,
+            contexts: POS_CONTEXTS,
+            resultNonNegative: true, // 退役键：不得因请求翻面（正值仍零守卫）
+          },
+        }),
+      );
+      const p = probes[0]!;
+      expect(p.status, `rules 期望 200 实得 ${p.status}`).toBe(200);
+      const body = p.body as { errors: unknown[]; verdict: string };
+      expect(body.errors, "退役键不得凭空启用守卫").toEqual([]);
+      expect(body.verdict).toBe("合格");
+    });
+  },
+);
+
+// sample 属性过滤 live pin（spec 裁定 3）：种子无 brand 变体 techReq 行
+// → CT 自建前置行（POST /api/technical-requirements 带 brand，uniqueName 防
+// 跨 run dup；rules DELETE 只删哨兵行，变体残留 dev 库可容忍——本文件
+// technical-requirements-write 先例）。
+// 锚对：IP-0218 + GB/T 176-2025（formula 行 `(m - m1) / m * 100`，OBJ-SP01-P1；
+// 种子该三键 techReq 零行 → 无 sample 时 verdict 原为 ""）。
+describe.skipIf(!live)(
+  `M06.F10.I01 ${PATH_EVAL} sample 属性过滤（自建行 live pin）`,
+  () => {
+    // 自建行 verified + sortOrder 10（远小于种子行族）→ 无 sample 时它胜出
+    const CT_OBJ = "OBJ-SP01-P1";
+    const CT_PARAM = "IP-0218";
+    const CT_STD = "GB/T 176-2025";
+    const brand = uniqueName("ctbrand");
+    const evalBody = (sample?: Record<string, string>) => ({
+      parameterCode: CT_PARAM,
+      testingStandardCode: CT_STD,
+      contexts: [{ m: 10, m1: 9 }], // (10-9)/10*100 = 10
+      ...(sample ? { sample } : {}),
+    });
+    const evalOnce = async (ctxName: string, sample?: Record<string, string>) => {
+      const probes = await withLiveExecSuite(ctxName, () =>
+        probeAllRequest(targets, {
+          method: "POST",
+          path: PATH_EVAL,
+          body: evalBody(sample),
+        }),
+      );
+      return probes[0]!;
+    };
+
+    it("自建带 brand techReq → 无 sample 时行胜出（10 > 5 → 不合格）", async () => {
+      const created = await probeRequest(targets[0]!, {
+        method: "POST",
+        path: "/api/technical-requirements",
+        body: {
+          inspectionObjectCode: CT_OBJ,
+          inspectionParameterCode: CT_PARAM,
+          judgmentStandardCode: CT_STD,
+          comparison: "≤",
+          maxValue: 5,
+          valueType: "numeric",
+          judgmentMode: "automatic",
+          verificationStatus: "verified",
+          sortOrder: 10,
+          brand,
+          unit: "%",
+        },
+      });
+      expect(
+        [200, 201],
+        `自建 techReq 期望 2xx 实得 ${created.status} body=${JSON.stringify(created.body).slice(0, 200)}`,
+      ).toContain(created.status);
+      // 清理尽力面：rules DELETE 只删哨兵行（变体族保留），404/204 皆不断言；
+      // 自建行 brand 非空 → DELETE 不命中种子哨兵行（种子该三键本就零行）
+      registerCleanup(`delete-tr-ctbrand:${targets[0]!.name}`, async () => {
+        await probeRequest(targets[0]!, {
+          method: "DELETE",
+          path: `/api/technical-requirements/${CT_OBJ}/${CT_PARAM}/${encodeURIComponent(CT_STD)}`,
+        });
+      });
+      const p = await evalOnce("calc-sample-baseline");
+      expect(p.status).toBe(200);
+      const body = p.body as { mean: number | null; verdict: string };
+      expect(body.mean).toBeCloseTo(10, 6);
+      expect(body.verdict, "自建行 ≤5 verified+sortOrder 首行胜出").toBe("不合格");
+    });
+
+    it("sample.brand 命中自建行 → 同判不合格（过滤后仍可选行）", async () => {
+      const p = await evalOnce("calc-sample-hit", { brand });
+      expect(p.status).toBe(200);
+      expect((p.body as { verdict: string }).verdict).toBe("不合格");
+    });
+
+    it("sample.brand 无匹配 → 非空 brand 行被排除（通配 '' 种子行该三键零行）→ verdict ''", async () => {
+      const p = await evalOnce("calc-sample-nomatch", { brand: "ct-nomatch-no-such-brand" });
+      expect(p.status).toBe(200);
+      expect((p.body as { mean: number | null }).mean).toBeCloseTo(10, 6);
+      expect(
+        (p.body as { verdict: string }).verdict,
+        "过滤后空集 ⇒ techReq undefined ⇒ verdict ''（未选=不评定接棒）",
+      ).toBe("");
+    });
+
+    afterAll(async () => {
+      await runCleanups();
+    }, 60_000);
   },
 );

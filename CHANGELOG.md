@@ -6,6 +6,27 @@
 
 ## [Unreleased]
 
+- test(calc): **evaluate 断言查找式重写（2026-11-24 人批，spec
+  `xr-code-suite/docs/superpowers/specs/2026-11-24-calc-evaluate-lookup-design.md`
+  裁定 1/2/3/4）**——calc.test.ts 5→14 用例四 describe：
+  ① 查找式命中四方比对（种子锚 IP-0568+GB/T 1596-2017：200+strengths [87.8]+
+  verdict 合格；IP-NONE→404 CALC_METHOD_NOT_FOUND；旧形状 formula 键→400
+  VALIDATION_ERROR）；② records I02 零改动；③ 负值守卫改钉查找链（旗标服务端读
+  method.conditions，退役键 resultNonNegative 请求携带被忽略）；④ sample 属性
+  过滤 live pin（自建带 brand techReq POST /api/technical-requirements +
+  registerCleanup best-effort；无 sample 行胜出→不合格 / sample 命中→不合格 /
+  无匹配→verdict ""）。红证据 `_work/t4-ct-calc-red.log`（11 红/3 过）→
+  rules schema 镜像修复（rules 2514eec）+ 重启 5214 → live 14/14 绿。
+  **指纹两条**：describe 标题必须保「四方比对」形状（check_ssot_coverage.mjs
+  Type 3 标题解析器关键字，改名即 L2 SSOT 覆盖假红）；rules 仓 drizzle select
+  全列——schema.ts 声明残留已删 DB 列 → live 42703（gate vitest mock 层不触发，
+  42703 假绿镜像坑第二条实例）。
+  **CT 门 L2 §3 marker 随 Task 5-7 收敛**：springboot/aspnetcore/react/vue
+  marker 落后 shared d3e9489（Task 5/6/7 各自 gen-shared 刷新），本批 CT gate
+  全绿落 Task 7 之后。
+  **同步清单**：shared d3e9489（契约+迁移）/ rules 1e44679+2514eec / nextjs
+  2a7cadb / springboot Task 5 / aspnetcore Task 6 / react+vue Task 7。
+
 - test(calc): **负值物理有效性守卫 live 断言（2026-11-24 人批「② +① 执行」，spec
   `xr-code-suite/docs/superpowers/specs/2026-11-24-calc-negative-guard-design.md`）**——
   calc.test.ts 新增负值守卫 describe（3 it）：evaluate 带 `resultNonNegative=true`
