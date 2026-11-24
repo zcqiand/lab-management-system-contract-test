@@ -90,3 +90,72 @@ describe.skipIf(!live)(
     });
   },
 );
+
+// 负值物理有效性守卫（2026-11-24 人批「② +① 执行」，spec
+// xr-code-suite/docs/superpowers/specs/2026-11-24-calc-negative-guard-design.md
+// 裁定 3/5）：evaluate 请求体带 resultNonNegative=true 且求值结果为负 ⇒
+// errors 追加 NEGATIVE_RESULT + verdict 强制 ""（mean 照实返回不抹零）；
+// 无旗标同输入零行为变化（纯数学判定面不动——守卫只挂旗标行）。
+describe.skipIf(!live)(
+  `M06.F10.I01 ${PATH_EVAL} 负值守卫（resultNonNegative）`,
+  () => {
+    // techReq（-5 ≤ 0 ⇒ 合格；≤ 走 maxValue，autoVerdict 镜像语义）双请求都带：
+    // 带旗标者 verdict 强制空可归因守卫（否则 autoVerdict 同判合格），
+    // 不带旗标者钉「纯数学判定面零行为变化」。
+    const NEG_BODY = {
+      formula: "V44 / V43",
+      contexts: [{ V44: -5, V43: 10 }],
+      techReq: { comparison: "≤", maxValue: 0 },
+    };
+
+    let probeGuard: { target: string; status: number; body: unknown };
+    let probeUnguarded: { target: string; status: number; body: unknown };
+
+    beforeAll(async (ctx) => {
+      const probes = await withLiveExecSuite(ctx.name, () =>
+        probeAllRequest(targets, {
+          method: "POST",
+          path: PATH_EVAL,
+          body: { ...NEG_BODY, resultNonNegative: true },
+        }),
+      );
+      probeGuard = probes[0]!;
+      const unguarded = await withLiveExecSuite(ctx.name, () =>
+        probeAllRequest(targets, { method: "POST", path: PATH_EVAL, body: NEG_BODY }),
+      );
+      probeUnguarded = unguarded[0]!;
+    }, 60_000);
+
+    it("带旗标负值 → 200 + errors 含 NEGATIVE_RESULT", () => {
+      expect(
+        probeGuard.status,
+        `rules 期望 200 实得 ${probeGuard.status}`,
+      ).toBe(200);
+      const body = probeGuard.body as {
+        errors: { code?: string }[];
+        mean: number | null;
+        verdict: string;
+      };
+      expect(
+        body.errors.some((e) => e.code === "NEGATIVE_RESULT"),
+        "errors 须含 NEGATIVE_RESULT",
+      ).toBe(true);
+    });
+
+    it("带旗标负值 → mean 照实返回负值 + verdict 强制空串", () => {
+      const body = probeGuard.body as { mean: number | null; verdict: string };
+      expect(body.mean, "mean 照实返回不抹零").toBeLessThan(0);
+      expect(body.verdict, "守卫强制 verdict 空（阻断判定不阻断录入）").toBe("");
+    });
+
+    it("无旗标同输入 → 零行为变化（verdict 照旧判定）", () => {
+      expect(
+        probeUnguarded.status,
+        `rules 期望 200 实得 ${probeUnguarded.status}`,
+      ).toBe(200);
+      const body = probeUnguarded.body as { errors: unknown[]; verdict: string };
+      expect(body.errors).toEqual([]);
+      expect(body.verdict, "-5 ≤ 0 纯数学判定照旧").toBe("合格");
+    });
+  },
+);

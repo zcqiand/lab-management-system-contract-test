@@ -6,6 +6,25 @@
 
 ## [Unreleased]
 
+- test(calc): **负值物理有效性守卫 live 断言（2026-11-24 人批「② +① 执行」，spec
+  `xr-code-suite/docs/superpowers/specs/2026-11-24-calc-negative-guard-design.md`）**——
+  calc.test.ts 新增负值守卫 describe（3 it）：evaluate 带 `resultNonNegative=true`
+  且求值负 ⇒ 200 + errors 含 NEGATIVE_RESULT + mean 照实负值 + verdict 强制 ""；
+  无旗标同输入（同 techReq ≤0）⇒ 零行为变化 verdict 照旧「合格」——守卫只挂
+  旗标行，纯数学判定面不动。红证据在案（rules dev server 旧代码 2 红 → 重启后
+  live 8/8 绿；钉法指纹：无 techReq 时 verdict 本就 ""（缺省=不产 verdict），
+  双请求必须都带 techReq 才能归因守卫；`≤` 走 maxValue 非 minValue）。
+  13 文件 live 面 113/113 全绿（rules 5214 + nextjs 5201 双打）。
+  **CT 门 L2 §3 marker 收敛随批**：shared HEAD 前进（7046031/cc052a5）致消费仓
+  marker 陈旧——react/vue/springboot gen-shared 刷新已随批（各自仓独立 commit；
+  springboot 门全绿；react 门 L4 有 17 失败系在册「lab-react L4 竞态真修」搭车
+  候选族，与本批生成面无关）；**aspnetcore 不可自动刷新**：calc 契约
+  CalcTechReqRefComparison 枚举 ≥/≤ 成员 NSwag 清洗成两个 `_` → CS0102 重复定义，
+  修法=patch-generated.py patch_requirement_comparison 泛化到 `*Comparison` 枚举
+  ——scripts/ 保护路径人改后重跑 gen-shared（生成物已回退至批前态，本批零残留）。
+  同步清单：shared（tsp 7046031 + seeds cc052a5）/ rules（守卫实现 481d65b）/
+  nextjs（旗标下传 f318006）。
+
 - test(rules 迁移域): nextjs 目标面退役（终审修3，2026-11-24 直连批
   final-review Important 1）。nextjs 迁移域 30 路由物理删除（直连批 T6——浏览器
   直连 rules 5214）后 nextjs 不再是该域活目标，CT 打必 404 假红：①六域 12 文件
