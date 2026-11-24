@@ -1,28 +1,16 @@
 {
-  "schema": 1,
-  "project": "lab-management-system-contract-test",
-  "current_task": "live 复验分叉收口批收官（2026-11-22）：写端点前置链 + calc 测试欠账，33/33 三后端全绿",
+  "current_task": "负值守卫 CT live 断言收官（2026-11-24 人批② +①）",
   "done": [
-    "src/chains.ts 自建前置链 helper（contract→receipt→sample，FK RESTRICT 顺序安全）；samples-write 五用例弃固定假 SEED_RECEIPT、test-records-write 弃固定假 sampleId（FK 23503 裸 500 根因）",
-    "calculation-methods-write：POST body 补 testingStandardCode（V018 三键）+ I02 POST 前 per-target 预清（三后端共库 dup 400，springboot 批 live 双向复现）",
-    "定向 live（nextjs,aspnetcore,springboot）四写文件 33/33 全绿；CHANGELOG.md 首建；lab_dev 5 行 CT 残留 tr 行清理",
-    "配套后端修复已提交：aspnetcore d9b840e（calc 三键语义/tr 八键/404 envelope）、springboot c88ff7d（V018 五层全家桶）"
+    "calc.test.ts 守卫 describe 3 it，commit b29a3b2",
+    "红→重启 rules→live 8/8 绿；13 文件 live 113/113",
+    "react/vue/springboot marker 收敛随批"
   ],
-  "next": "gate L5 满档挂账待人裁（trace_env 7 targets vs 常态 2-3 起服人裁矛盾，详见 CHANGELOG [Unreleased]）；B 类 report-name-interfaces 两后端业务面 13 失败挂账；L2 marker 新鲜度族预存红挂账 52",
+  "next": "CT 门 L2 剩 aspnetcore marker 一项红——等人改 patch-generated.py（泛化 Comparison 枚举修补）后重跑 gen-shared",
   "open_questions": [
-    "L5 require_live 与 stack.json trace_env 7 targets 绑定，本机常态 2-3 后端 → L5 自 replay 必落 mode=unit exit 2（本批人裁：3 后端验收收官，满档矛盾上呈）",
-    "B 类 report-name-interfaces aspnetcore+springboot 业务实现缺位（功能新增须人裁立项）"
+    "aspnetcore patch-generated.py 泛化 *Comparison 枚举修补（scripts/ 保护路径人批）"
   ],
   "dont": [
-    "禁手写 trace.json——live trace 只能 CONTRACT_TARGETS+TRACE_MAP=1 vitest run 产出",
-    "gate L5 对 CT 会自 replay 覆写 trace：3 后端起服时 L5 必假红（unit），别当断言红修",
-    "禁给固定种子键的 POST/PUT 用例省 per-target 预清（共库 dup 400，已有 DELETE describe 先例）",
-    "禁 fixed 假 UUID 做 FK 前置——走 src/chains.ts 自建前置链"
-  ],
-  "active_branch": "master",
-  "last_session_at": "2026-11-22",
-  "done_add": [
-    "2026-11-22 live 复验批：CT live 全量 466 过/31 失败三分类定性（A=calc 域欠账+C=FK 前置链，已收口；B=report-name-interfaces 业务缺位挂账 13 失败）；两后端修复代理 red-first 交付全绿"
-  ],
-  "history": []
+    "CT 负值钉法漏 techReq（verdict 本就空无法归因）",
+    "rules dev server 旧代码跑 live（重启后必探新行为指纹）"
+  ]
 }

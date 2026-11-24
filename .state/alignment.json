@@ -256,8 +256,8 @@
         "M96.F02.I07 GET /api/report-names/links/standard 四方比对 / M04.F06.I03 > Page envelope 必填",
         "M96.F02.I07 GET /api/report-names/links/standard 四方比对 / M04.F06.I03 > normalize 后骨架全等",
         "M96.F02.I07 GET /api/report-names/links/standard 四方比对 / M04.F06.I03 > 每个目标都返回 200",
-        "M96.F02.I07 POST /api/param-interfaces/links 四方比对 / M04.F06.I03 > nextjs link(PRM, PI) → 200/204",
-        "M96.F02.I07 POST /api/param-interfaces/links 四方比对 / M04.F06.I03 > rules link(PRM, PI) → 200/204",
+        "M96.F02.I07 POST /api/param-interfaces/links 四方比对 / M04.F06.I03 > nextjs link(PRM, PI) → 201（fresh 建行；dup 400 由后端预查）",
+        "M96.F02.I07 POST /api/param-interfaces/links 四方比对 / M04.F06.I03 > rules link(PRM, PI) → 201（fresh 建行；dup 400 由后端预查）",
         "M96.F02.I07 PUT /api/catalog/models/{code} 四方比对 / M04.F06.I03 > nextjs 改 name → 200",
         "M96.F02.I07 PUT /api/catalog/models/{code} 四方比对 / M04.F06.I03 > rules 改 name → 200"
       ],
