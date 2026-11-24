@@ -6,6 +6,19 @@
 
 ## [Unreleased]
 
+- test(ct): **refresh 断言重钉 + rules declared_gap 钉 404（2026-11-24 refresh-token
+  链批 T9/T10，spec `xr-code-suite/docs/superpowers/specs/2026-11-24-refresh-token-chain-design.md`）**——
+  M96.F02.I02 分档：REFRESH_STRICT_TARGETS={rules,nextjs} 三用例（裸登录取全
+  body → refresh(真 RT) 200 双新 token 3 段双轮换 + user/tenants 必填面 /
+  garbage→401 / 缺字段→401）；余目标宽松 [200,400,401] 原样。live 首跑 3 红
+  定性 rules auth 最小面 declared_gap（login/me/refresh 之外的 auth op 挂账
+  R3+）→ AUTH_DECLARED_GAP_TARGETS 钉 404 实证断言（强于 skip：实现后自动
+  翻红提醒重钉）；AUTH_DECLARED_GAP_TARGETS=rules 三 describe 钉改。CT live
+  13/13 全绿（rules 5214 / nextjs 5201 双目标）；live 探针链五步 ALL-GREEN
+  （双目标 login RT→refresh 双轮换→/me→旧 RT 重放 401）。**同步清单**：
+  rules cd8637e..db25466 / nextjs 9737a97..28e3fb4 / react efe7f04 / vue
+  1f8956d / shared 零改动。
+
 - test(calc): **evaluate 断言查找式重写（2026-11-24 人批，spec
   `xr-code-suite/docs/superpowers/specs/2026-11-24-calc-evaluate-lookup-design.md`
   裁定 1/2/3/4）**——calc.test.ts 5→14 用例四 describe：
