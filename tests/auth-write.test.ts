@@ -3,33 +3,128 @@
 // 覆盖：refresh/logout/switch-tenant/sso.callback。
 // 这些不是「创行」探针，无 cleanup 注册 —— logout 后 token 失效是预期，
 // refresh 命中才会返回新 token（错误 token 4xx 是契约面）。
+//
+// refresh 断言分档（2026-11-24 refresh-token 链批）：rules/nextjs 已落真路径
+// （RT 验签 typ=refresh + saas 轮换），钉 200 + 双新 token 轮换面；其余目标
+// refresh 属各自 declared gap，维持宽松 [200,400,401]。共享 login() helper 的
+// 缓存语义是承重面不动——真路径用例走裸登录取全 body（拿 refreshToken）。
 import { describe, expect, it } from "vitest";
 
-import { login, probeGet, probeRequest } from "../src/http.js";
+import {
+  client,
+  login,
+  probeAnonymous,
+  probeGet,
+  probeRequest,
+  SEED_USER,
+} from "../src/http.js";
 import { type Target, selectedTargets } from "../src/targets.js";
 
 const targets: Target[] = selectedTargets();
 const live = targets.length >= 2;
 
+// refresh 真路径目标（Task 3 rules + Task 5 nextjs）：缺字段 → 401（ADR-0019）
+// garbage RT → 401（verify typ=refresh 验签闸）。
+const REFRESH_STRICT_TARGETS = new Set(["rules", "nextjs"]);
+
 describe.skipIf(!live)(
   "M96.F02.I02 POST /api/auth/refresh 四方比对 / M00.F01.I01",
   () => {
     for (const target of targets) {
-      it(`${target.name} refresh(有效 token) → 200 + 新 token`, async () => {
-        // 走登录拿真实 token → refresh 期望 200 + LoginResponse shape
-        const token = await login(target);
-        // refresh 需要原 refreshToken（不是 access token）；传一个不存在的应得到 401/400
-        const r = await probeRequest(target, {
-          method: "POST",
-          path: "/api/auth/refresh",
-          body: { refreshToken: token }, // 用 access token 当 refresh token 应 4xx
-        });
-        // 4 后端可能 200（同 JWT 兼 refresh）也可能 401（独立 refresh secret）
-        expect(
-          [200, 400, 401],
-          `${target.name} refresh 期望 200/4xx 实得 ${r.status}`,
-        ).toContain(r.status);
-      }, 30_000);
+      if (REFRESH_STRICT_TARGETS.has(target.name)) {
+        it(`${target.name} refresh(裸登录取 RT) → 200 + 双新 token + LoginResponse 必填面`, async () => {
+          // 裸登录取全 body（login() 只回 token，拿不到 refreshToken）
+          const http = client(target);
+          const loginRes = await http.post("/api/auth/login", SEED_USER);
+          expect(
+            loginRes.status,
+            `${target.name} 裸登录期望 200 实得 ${loginRes.status}`,
+          ).toBe(200);
+          const loginBody = loginRes.data as {
+            token: string;
+            refreshToken?: string;
+          };
+          expect(
+            loginBody.refreshToken,
+            `${target.name} 登录响应必须带 refreshToken（真路径前置）`,
+          ).toBeTruthy();
+          const oldToken = loginBody.token;
+          const oldRt = loginBody.refreshToken!;
+
+          const r = await probeAnonymous(target, "/api/auth/refresh", {
+            method: "POST",
+            body: { refreshToken: oldRt },
+          });
+          expect(
+            r.status,
+            `${target.name} refresh(真 RT) 期望 200 实得 ${r.status} body=${JSON.stringify(r.body).slice(0, 300)}`,
+          ).toBe(200);
+          const body = r.body as {
+            token?: string;
+            refreshToken?: string;
+            user?: unknown;
+            tenants?: unknown;
+          };
+          const parts = (body.token ?? "").split(".");
+          expect(
+            parts.length,
+            `${target.name} 新 token 必须是 3 段 JWT，实得 ${parts.length} 段`,
+          ).toBe(3);
+          expect(
+            body.token,
+            `${target.name} 新 token 必须轮换（≠ 旧 token）`,
+          ).not.toBe(oldToken);
+          const rtParts = (body.refreshToken ?? "").split(".");
+          expect(
+            rtParts.length,
+            `${target.name} 新 refreshToken 必须是 3 段 JWT，实得 ${rtParts.length} 段`,
+          ).toBe(3);
+          expect(
+            body.refreshToken,
+            `${target.name} 新 refreshToken 必须轮换（≠ 旧 RT，saas 轮换语义）`,
+          ).not.toBe(oldRt);
+          expect(body.user, `${target.name} LoginResponse.user 必填`).toBeTruthy();
+          expect(body.tenants, `${target.name} LoginResponse.tenants 必填`).toBeTruthy();
+        }, 30_000);
+
+        it(`${target.name} refresh(garbage RT) → 401`, async () => {
+          const r = await probeAnonymous(target, "/api/auth/refresh", {
+            method: "POST",
+            body: { refreshToken: "ct-garbage-refresh-token" },
+          });
+          expect(
+            r.status,
+            `${target.name} refresh( garbage RT) 期望 401 实得 ${r.status}`,
+          ).toBe(401);
+        }, 30_000);
+
+        it(`${target.name} refresh(缺 refreshToken 字段) → 401`, async () => {
+          const r = await probeAnonymous(target, "/api/auth/refresh", {
+            method: "POST",
+            body: {},
+          });
+          expect(
+            r.status,
+            `${target.name} refresh(缺字段) 期望 401（ADR-0019 禁兜底）实得 ${r.status}`,
+          ).toBe(401);
+        }, 30_000);
+      } else {
+        it(`${target.name} refresh(有效 token) → 200 + 新 token`, async () => {
+          // 走登录拿真实 token → refresh 期望 200 + LoginResponse shape
+          const token = await login(target);
+          // refresh 需要原 refreshToken（不是 access token）；传一个不存在的应得到 401/400
+          const r = await probeRequest(target, {
+            method: "POST",
+            path: "/api/auth/refresh",
+            body: { refreshToken: token }, // 用 access token 当 refresh token 应 4xx
+          });
+          // 4 后端可能 200（同 JWT 兼 refresh）也可能 401（独立 refresh secret）
+          expect(
+            [200, 400, 401],
+            `${target.name} refresh 期望 200/4xx 实得 ${r.status}`,
+          ).toContain(r.status);
+        }, 30_000);
+      }
     }
   },
 );
