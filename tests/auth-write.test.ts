@@ -27,6 +27,12 @@ const live = targets.length >= 2;
 // garbage RT → 401（verify typ=refresh 验签闸）。
 const REFRESH_STRICT_TARGETS = new Set(["rules", "nextjs"]);
 
+// rules（X18 微服务）auth 最小面 = login/me/refresh（M01.F05.I01 + M00.F01.I01 +
+// M01.F05.I04）；switch-tenant/sso/menus/permissions/native-login/logout 挂账 R3+
+//（rules src/routes/auth.ts 头注 R2 裁量，alignment declared_gap）——这些端点
+// rules 一律 404，CT 钉 404 实证（强于 skip：skip=0 门不脏，gap 有断言看门）。
+const AUTH_DECLARED_GAP_TARGETS = new Set(["rules"]);
+
 describe.skipIf(!live)(
   "M96.F02.I02 POST /api/auth/refresh 四方比对 / M00.F01.I01",
   () => {
@@ -50,6 +56,11 @@ describe.skipIf(!live)(
           ).toBeTruthy();
           const oldToken = loginBody.token;
           const oldRt = loginBody.refreshToken!;
+
+          // JWT iat/exp 秒粒度：login→refresh 同秒完成会铸出 claims 全等的
+          // access token（逐字节同串），轮换断言吃同秒伪影——停 1.1s 保证 iat 跨秒
+          //（2026-11-25 live 探针 rules 面实锤）。
+          await new Promise((r) => setTimeout(r, 1100));
 
           const r = await probeAnonymous(target, "/api/auth/refresh", {
             method: "POST",
@@ -133,6 +144,19 @@ describe.skipIf(!live)(
   "M96.F02.I05 POST /api/auth/logout 四方比对 / M01.F05.I02",
   () => {
     for (const target of targets) {
+      if (AUTH_DECLARED_GAP_TARGETS.has(target.name)) {
+        it(`${target.name} logout → 404（auth 最小面 declared_gap，挂账 R3+）`, async () => {
+          const r = await probeAnonymous(target, "/api/auth/logout", {
+            method: "POST",
+            body: { token: "ct-gap-probe" },
+          });
+          expect(
+            r.status,
+            `${target.name} logout 期望 404（未实现实证）实得 ${r.status}`,
+          ).toBe(404);
+        }, 30_000);
+        continue;
+      }
       it(`${target.name} logout → 200/204`, async () => {
         const token = await login(target);
         const r = await probeRequest(target, {
@@ -153,6 +177,19 @@ describe.skipIf(!live)(
   "M96.F02.I03 POST /api/auth/switch-tenant 四方比对 / M01.F04.I02",
   () => {
     for (const target of targets) {
+      if (AUTH_DECLARED_GAP_TARGETS.has(target.name)) {
+        it(`${target.name} switch-tenant → 404（auth 最小面 declared_gap，挂账 R3+）`, async () => {
+          const r = await probeAnonymous(target, "/api/auth/switch-tenant", {
+            method: "POST",
+            body: { tenantId: "00000000-0000-0000-0000-00000000dead" },
+          });
+          expect(
+            r.status,
+            `${target.name} switch-tenant 期望 404（未实现实证）实得 ${r.status}`,
+          ).toBe(404);
+        }, 30_000);
+        continue;
+      }
       it(`${target.name} switch-tenant(有效租户) → 200 + 真 JWT token`, async () => {
         const token = await login(target);
         // 有效租户从 /api/auth/me 拿（后端各自真实数据，不写死 demo 字面量）
@@ -208,6 +245,24 @@ describe.skipIf(!live)(
   "M96.F02.I03 POST /api/auth/sso/callback 四方比对 / M01.F04.I02",
   () => {
     for (const target of targets) {
+      if (AUTH_DECLARED_GAP_TARGETS.has(target.name)) {
+        it(`${target.name} sso.callback → 404（auth 最小面 declared_gap，挂账 R3+）`, async () => {
+          const r = await probeAnonymous(target, "/api/auth/sso/callback", {
+            method: "POST",
+            body: {
+              grant_type: "authorization_code",
+              code: "ct-invalid-code",
+              redirect_uri: "http://localhost:5201/api/auth/sso/callback",
+              state: "ct-state-fixture",
+            },
+          });
+          expect(
+            r.status,
+            `${target.name} sso.callback 期望 404（未实现实证）实得 ${r.status}`,
+          ).toBe(404);
+        }, 30_000);
+        continue;
+      }
       it(`${target.name} sso.callback → 200/4xx/502（code 不可用）`, async () => {
         await login(target);
         const r = await probeRequest(target, {
