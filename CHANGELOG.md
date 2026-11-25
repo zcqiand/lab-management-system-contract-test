@@ -6,6 +6,18 @@
 
 ## [Unreleased]
 
+- test(ct): **calc evaluate/records 双标准解耦同步（2026-11-25 人裁；氯离子
+  公式卡「检测结果 -」事故收口，shared/rules/nextjs 同批改形）**——
+  tests/calc.test.ts 全 eval 请求体补 `judgmentStandardCode`（判定依据必填，
+  rules 缺省 400 VALIDATION_ERROR）；`testingStandardCode` 改可空语义。
+  新增两 live pin：① 缺 judgmentStandardCode → 400；② testingStandardCode
+  缺省 → 200 参数兜底选行（IP-0218 全库恰一条 calc 行——参数兜底确定性
+  成立，判定面不受检测依据缺省影响）。live 16/16
+  （CONTRACT_TARGETS=rules；指纹：TaskStop 孤儿占 5214 致旧代码假红，
+  taskkill 孤儿 PID 重启后过）。
+  同步清单：shared（契约双键改形）/ rules（evaluate/records 双键改形）/
+  nextjs（builder+hook+renderer+DataEntryPage 装配）。
+
 - test(ct): **refresh 断言重钉 + rules declared_gap 钉 404（2026-11-24 refresh-token
   链批 T9/T10，spec `xr-code-suite/docs/superpowers/specs/2026-11-24-refresh-token-chain-design.md`）**——
   M96.F02.I02 分档：REFRESH_STRICT_TARGETS={rules,nextjs} 三用例（裸登录取全

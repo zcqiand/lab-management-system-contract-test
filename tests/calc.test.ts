@@ -9,9 +9,12 @@
 // （compareAll 单目标 no-op），断言按规则仓行为直接钉死；nextjs calc 面
 // 若未来落契约，target 扩容另批。
 //
-// 查找式 wire：请求只带 {parameterCode, testingStandardCode, contexts, sample?}；
-// formula/守卫旗标/techReq 全服务端读 calc_methods 行（param+std，obj 升序首个；
-// 无行/formula 空 → 404 CALC_METHOD_NOT_FOUND；旧形状 formula 键 → 400）。
+// 查找式 wire + 2026-11-25 人裁双标准解耦：请求 = {parameterCode,
+// judgmentStandardCode, testingStandardCode?, contexts, sample?}——formula/
+// 守卫旗标/techReq 全服务端读：techReq 按**判定依据**查（judgmentStandardCode
+// 必填，缺省 400 VALIDATION_ERROR），calc_methods 行按**检测依据**查（可空——
+// 缺省按参数兜底选行 obj 升序首个；无行/formula 空 → 404 CALC_METHOD_NOT_FOUND；
+// 旧形状 formula 键 → 400）。
 // 种子锚（live 库=shared/seeds 镜像）：IP-0568 + GB/T 1596-2017 formula 行
 // `IP-0621 + IP-0622 + IP-0623`（conditions 带 resultNonNegative 旗标，
 // OBJ-SP01-P7）+ techReq ≥70 verified（sortOrder 首行）。
@@ -56,6 +59,7 @@ describe.skipIf(!live)(
         path: PATH_EVAL,
         body: {
           parameterCode: SEED_PARAM,
+          judgmentStandardCode: SEED_STD,
           testingStandardCode: SEED_STD,
           contexts: POS_CONTEXTS,
         },
@@ -88,6 +92,7 @@ describe.skipIf(!live)(
         path: PATH_EVAL,
         body: {
           parameterCode: "IP-NONE",
+          judgmentStandardCode: SEED_STD,
           testingStandardCode: SEED_STD,
           contexts: POS_CONTEXTS,
         },
@@ -104,6 +109,23 @@ describe.skipIf(!live)(
         method: "POST",
         path: PATH_EVAL,
         body: { formula: "avg(R1, R2)", contexts: [{ R1: 1, R2: 2 }] },
+      }),
+    );
+    const p = probes[0]!;
+    expect(p.status, `rules 期望 400 实得 ${p.status}`).toBe(400);
+    expect((p.body as { code?: string }).code).toBe("VALIDATION_ERROR");
+  });
+
+  it("缺 judgmentStandardCode → 400 VALIDATION_ERROR（判定依据必填，2026-11-25 人裁）", async () => {
+    const probes = await withLiveExecSuite("calc-eval-judgment-missing", () =>
+      probeAllRequest(targets, {
+        method: "POST",
+        path: PATH_EVAL,
+        body: {
+          parameterCode: SEED_PARAM,
+          testingStandardCode: SEED_STD,
+          contexts: POS_CONTEXTS,
+        },
       }),
     );
     const p = probes[0]!;
@@ -159,6 +181,7 @@ describe.skipIf(!live)(
           path: PATH_EVAL,
           body: {
             parameterCode: SEED_PARAM,
+            judgmentStandardCode: SEED_STD,
             testingStandardCode: SEED_STD,
             contexts: NEG_CONTEXTS,
           },
@@ -171,6 +194,7 @@ describe.skipIf(!live)(
           path: PATH_EVAL,
           body: {
             parameterCode: SEED_PARAM,
+            judgmentStandardCode: SEED_STD,
             testingStandardCode: SEED_STD,
             contexts: POS_CONTEXTS,
           },
@@ -218,6 +242,7 @@ describe.skipIf(!live)(
           path: PATH_EVAL,
           body: {
             parameterCode: SEED_PARAM,
+            judgmentStandardCode: SEED_STD,
             testingStandardCode: SEED_STD,
             contexts: POS_CONTEXTS,
             resultNonNegative: true, // 退役键：不得因请求翻面（正值仍零守卫）
@@ -247,18 +272,23 @@ describe.skipIf(!live)(
     const CT_PARAM = "IP-0218";
     const CT_STD = "GB/T 176-2025";
     const brand = uniqueName("ctbrand");
-    const evalBody = (sample?: Record<string, string>) => ({
+    const evalBody = (sample?: Record<string, string>, testingStandardCode?: string) => ({
       parameterCode: CT_PARAM,
-      testingStandardCode: CT_STD,
+      judgmentStandardCode: CT_STD,
+      ...(testingStandardCode ? { testingStandardCode } : {}),
       contexts: [{ m: 10, m1: 9 }], // (10-9)/10*100 = 10
       ...(sample ? { sample } : {}),
     });
-    const evalOnce = async (ctxName: string, sample?: Record<string, string>) => {
+    const evalOnce = async (
+      ctxName: string,
+      sample?: Record<string, string>,
+      testingStandardCode?: string,
+    ) => {
       const probes = await withLiveExecSuite(ctxName, () =>
         probeAllRequest(targets, {
           method: "POST",
           path: PATH_EVAL,
-          body: evalBody(sample),
+          body: evalBody(sample, testingStandardCode),
         }),
       );
       return probes[0]!;
@@ -315,6 +345,18 @@ describe.skipIf(!live)(
         (p.body as { verdict: string }).verdict,
         "过滤后空集 ⇒ techReq undefined ⇒ verdict ''（未选=不评定接棒）",
       ).toBe("");
+    });
+
+    it("testingStandardCode 缺省 → 按参数兜底选行（检测依据可空，2026-11-25 人裁）", async () => {
+      // 种子 IP-0218 全库恰一条 calc 行（OBJ-SP01-P1 + GB/T 176-2025）——
+      // 参数兜底选行确定性成立；判定依据照传（techReq 照判不合格）。
+      const p = await evalOnce("calc-testing-std-omitted", undefined, undefined);
+      expect(p.status).toBe(200);
+      expect((p.body as { mean: number | null }).mean).toBeCloseTo(10, 6);
+      expect(
+        (p.body as { verdict: string }).verdict,
+        "参数兜底选到同一条 calc 行，判定面不受检测依据缺省影响",
+      ).toBe("不合格");
     });
 
     afterAll(async () => {
