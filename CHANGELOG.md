@@ -6,6 +6,13 @@
 
 ## [Unreleased]
 
+- test(ct): **calc manual 直录分支 pin（2026-11-25 A 批，shared/rules/nextjs
+  同批）**——新增 live pin：IP-0550（GB/T 1346-2024 manual 行）evaluate
+  contexts=[{value:46}] → 200 mean 46 verdict 合格（techReq GB 175-2023
+  ≥45 min verified 首行）。旧行为（formula 空 → 404 CALC_METHOD_NOT_FOUND）
+  翻转为直录分支 200，头注释同步。既有 pin 不受影响（IP-NONE 无行 404 /
+  IP-0568 formula 行 200 / 旧形状 400 全保持）。live 17/17。
+
 - test(ct): **calc evaluate/records 双标准解耦同步（2026-11-25 人裁；氯离子
   公式卡「检测结果 -」事故收口，shared/rules/nextjs 同批改形）**——
   tests/calc.test.ts 全 eval 请求体补 `judgmentStandardCode`（判定依据必填，

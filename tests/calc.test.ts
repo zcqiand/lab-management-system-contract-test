@@ -13,8 +13,9 @@
 // judgmentStandardCode, testingStandardCode?, contexts, sample?}——formula/
 // 守卫旗标/techReq 全服务端读：techReq 按**判定依据**查（judgmentStandardCode
 // 必填，缺省 400 VALIDATION_ERROR），calc_methods 行按**检测依据**查（可空——
-// 缺省按参数兜底选行 obj 升序首个；无行/formula 空 → 404 CALC_METHOD_NOT_FOUND；
-// 旧形状 formula 键 → 400）。
+// 缺省按参数兜底选行 obj 升序首个；无行 → 404 CALC_METHOD_NOT_FOUND；
+// manual 行（formula 空）→ 200 直录分支（2026-11-25 人裁 A 批：contexts
+// 首个有限数值作 mean，verdict 随 techReq）；旧形状 formula 键 → 400）。
 // 种子锚（live 库=shared/seeds 镜像）：IP-0568 + GB/T 1596-2017 formula 行
 // `IP-0621 + IP-0622 + IP-0623`（conditions 带 resultNonNegative 旗标，
 // OBJ-SP01-P7）+ techReq ≥70 verified（sortOrder 首行）。
@@ -101,6 +102,27 @@ describe.skipIf(!live)(
     const p = probes[0]!;
     expect(p.status, `rules 期望 404 实得 ${p.status}`).toBe(404);
     expect((p.body as { code?: string }).code).toBe("CALC_METHOD_NOT_FOUND");
+  });
+
+  it("manual 直录行（formula 空）→ 200 直录分支（2026-11-25 A 批，contexts=[{value}]）", async () => {
+    const probes = await withLiveExecSuite("calc-eval-manual", () =>
+      probeAllRequest(targets, {
+        method: "POST",
+        path: PATH_EVAL,
+        body: {
+          parameterCode: "IP-0550",
+          judgmentStandardCode: "GB 175-2023",
+          testingStandardCode: "GB/T 1346-2024",
+          contexts: [{ value: 46 }],
+        },
+      }),
+    );
+    const p = probes[0]!;
+    expect(p.status, `rules 期望 200 实得 ${p.status}`).toBe(200);
+    const body = p.body as { strengths: unknown[]; mean: number; verdict: string };
+    expect(body.strengths).toEqual([46]);
+    expect(body.mean).toBe(46);
+    expect(body.verdict).toBe("合格"); // techReq GB 175-2023 ≥45 min（verified 首行）
   });
 
   it("旧形状 formula 键（请求键退役）→ 400 VALIDATION_ERROR", async () => {
