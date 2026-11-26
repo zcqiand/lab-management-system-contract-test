@@ -6,6 +6,13 @@
 
 ## [Unreleased]
 
+- test(ct): **technical-requirements list 线格式 pin（2026-11-27，rules 修
+  numeric 回串同批同步）**——rules toDto Number 归一收口「value.toFixed is
+  not a function」报告预览崩溃（PG numeric 列 drizzle 回串 "4.0000" 原样
+  透传，契约 minValue/maxValue 声明 number）。M96.F02 describe 内新增 it：
+  带限值行前 10 行 minValue/maxValue typeof "number"，防回潮。live
+  CONTRACT_TARGETS=rules 8/8 绿。
+
 - test(ct): **calc manual 直录分支 pin（2026-11-25 A 批，shared/rules/nextjs
   同批）**——新增 live pin：IP-0550（GB/T 1346-2024 manual 行）evaluate
   contexts=[{value:46}] → 200 mean 46 verdict 合格（techReq GB 175-2023

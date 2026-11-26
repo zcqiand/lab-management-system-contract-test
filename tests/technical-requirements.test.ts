@@ -82,6 +82,28 @@ describe.skipIf(!live)(
         );
       }
     });
+
+    // 契约 minValue/maxValue 声明 number——numeric 列回串违约表现为 nextjs
+    // 报告预览 mockResult ≥ 分支字符串拼接 → value.toFixed 崩（2026-11-27
+    // 用户实报，rules toDto Number 归一修复）。钉线格式防回潮。
+    it("rules list 行 minValue/maxValue 线格式=number 非字符串", () => {
+      const nx = probes.find((p) => p.target === "rules");
+      if (!nx) return;
+      expect(Array.isArray(nx.body), "rules list 应是数组").toBe(true);
+      const rows = nx.body as Array<Record<string, unknown>>;
+      const withValue = rows.filter(
+        (r) => r.minValue != null || r.maxValue != null,
+      );
+      expect(withValue.length, "种子面应有带限值行").toBeGreaterThan(0);
+      for (const r of withValue.slice(0, 10)) {
+        if (r.minValue != null) {
+          expect(typeof r.minValue, `行 ${r.judgmentStandardCode} minValue`).toBe("number");
+        }
+        if (r.maxValue != null) {
+          expect(typeof r.maxValue, `行 ${r.judgmentStandardCode} maxValue`).toBe("number");
+        }
+      }
+    });
   },
 );
 
