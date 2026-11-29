@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+- test(ct): **批R34人裁1 工序一同步——POST /api/inspection/parameters body 删 rawName/canonicalName（2026-11-29 人裁，shared 契约删四列同批）**：inspection-dictionary-write.test.ts 创建参数用例 body 收敛 code/name 两必填（SSOT CreateInspectionParameterRequest 注释同步）；双后端断言 200/201 面不变。
+
 - test(ct): **technical-requirements list 线格式 pin（2026-11-27，rules 修
   numeric 回串同批同步）**——rules toDto Number 归一收口「value.toFixed is
   not a function」报告预览崩溃（PG numeric 列 drizzle 回串 "4.0000" 原样

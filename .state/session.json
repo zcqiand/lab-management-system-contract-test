@@ -1,16 +1,22 @@
 {
-  "current_task": "负值守卫 CT live 断言收官（2026-11-24 人批② +①）",
+  "current_task": "refresh-token 链批收官（2026-11-24 人批，spec 2026-11-24-refresh-token-chain-design.md）",
   "done": [
-    "calc.test.ts 守卫 describe 3 it，commit b29a3b2",
-    "红→重启 rules→live 8/8 绿；13 文件 live 113/113",
-    "react/vue/springboot marker 收敛随批"
+    "T9/T10：refresh 断言重钉（REFRESH_STRICT_TARGETS 三用例：真 RT 200 双轮换/garbage 401/缺字段 401）+ rules declared_gap 钉 404（AUTH_DECLARED_GAP_TARGETS 三 describe），commits 1842ed2/0e544be/82d000e",
+    "CT live 13/13 全绿（rules 5214 / nextjs 5201 双目标）+ live 探针链五步 ALL-GREEN（output/_work/rt-live-probe-run4.log）",
+    "门 L2 SSOT 覆盖红=aspnetcore marker 落后 shared HEAD 6 commit（evaluate 批 T6 挂起人批项，预存）——本批触达面全绿"
   ],
-  "next": "CT 门 L2 剩 aspnetcore marker 一项红——等人改 patch-generated.py（泛化 Comparison 枚举修补）后重跑 gen-shared",
+  "gate_note": "gate L2 预存红放行（aspnetcore marker 人批项），本批面全绿",
+  "next": "无——本批 CT 侧收官；push 待用户指令",
   "open_questions": [
-    "aspnetcore patch-generated.py 泛化 *Comparison 枚举修补（scripts/ 保护路径人批）"
+    "aspnetcore gen-shared marker 陈旧（落后 6 commit）——evaluate 批 T6 挂起人批项（patch-generated.py），须人批后跑 gen-shared 刷 marker"
   ],
+  "open_questions_note": "aspnetcore marker 刷新属 evaluate 批遗留，refresh 批不代跑（跑了会破坏 aspnetcore build 面无 T6 patch）",
   "dont": [
-    "CT 负值钉法漏 techReq（verdict 本就空无法归因）",
-    "rules dev server 旧代码跑 live（重启后必探新行为指纹）"
-  ]
+    "CT gate L2 红于 aspnetcore marker=预存人批项，别自行放宽或代跑 gen-shared",
+    "JWT iat 同秒伪影：login→refresh 同秒 = token 逐字节同串 = 轮换断言假红——严格用例停 1.1s",
+    "共享 login() helper 的缓存语义是承重面——真路径用例走裸登录 client(target).post 取全 body"
+  ],
+  "active_branch": "master",
+  "last_session_at": "2026-11-25",
+  "last_session_summary": "T9/T10 断言重钉 + declared_gap 钉 + CT live 全绿收官"
 }

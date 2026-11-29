@@ -237,12 +237,10 @@ describe.skipIf(!live)(
         const r = await probeRequest(target, {
           method: "POST",
           path: "/api/inspection/parameters",
-          // SSOT CreateInspectionParameterRequest 必填：code/name/rawName/canonicalName。
+          // SSOT CreateInspectionParameterRequest 必填：code/name。
           body: {
             code,
             name: `prm ${code}`,
-            rawName: `raw ${code}`,
-            canonicalName: `can ${code}`,
           },
         });
         expect(
