@@ -4,10 +4,10 @@
 // target 定格 [print]：print 是独立 Java 渲染服务（:5215，X19 扩展槽），其他后端
 // 无 print 路由 → 单目标不比对（compareAll 单目标 no-op），断言按 print 仓行为直接钉死。
 //
-// 鉴权：print 是 resource server 形状（无登录端点）——Bearer 走 CT 侧 RS256 fixture
-// 铸 token（src/print-token.ts + 127.0.0.1:5799 JWKS；print 侧
-// PRINT_AUTH_JWK_SET_URI=http://localhost:5799/jwks.json 注入起服，见仓 _work
-// smoke-probe-task8.md）。login(print) 分支已接（src/http.ts），tokenless 探针自然走它。
+// 鉴权：print 是 resource server 形状（无登录端点）——Bearer 走 CT 侧 HS256 fixture
+// 铸 token（src/print-token.ts，LAB_JWT_SECRET/LAB_JWT_ISSUER env 注入，与 print
+// 起服同源同值；RS256/5799 JWKS 链已退役）。login(print) 分支已接（src/http.ts），
+// tokenless 探针自然走它。
 //
 // 种子锚：print 模板清单来自 classpath print/templates/manifest.json——本批恰一条
 // code="105"（混凝土抗压强度检测报告，version 1）。断言钉这个清单形状；未来加模板
@@ -76,7 +76,7 @@ describe.skipIf(!live)(`M06.F11.I01 POST ${PATH_RENDER} 四方比对 / print 单
 
   it("content-type 须是 application/pdf（arraybuffer 直打钉 media type）", async () => {
     const http = client(targets[0]!);
-    const token = await login(targets[0]!); // print 分支：铸/缓存 RS256 token
+    const token = await login(targets[0]!); // print 分支：铸/缓存 HS256 token
     const res = await http.post(
       PATH_RENDER,
       {
