@@ -22,6 +22,10 @@ export const TARGETS: Readonly<Record<string, Target>> = {
   django: { name: "django", baseUrl: "http://localhost:5213" },
   // rules 后端（REQ-2026-043 标准规则服务 R2 五域注册；X18 扩展槽，families/lab.md 值表）
   rules: { name: "rules", baseUrl: "http://localhost:5214" },
+  // print 服务（2026-12-01 人批三端点提案，print 立项批次 Task 9；X19 扩展槽，
+  // families/lab.md 值表）——独立 Java 渲染服务，无家族登录端点（resource server
+  // 形状，token 走 src/print-token.ts RS256 fixture）。
+  print: { name: "print", baseUrl: "http://localhost:5215" },
 };
 
 export class TargetError extends Error {}

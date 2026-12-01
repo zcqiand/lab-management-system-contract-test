@@ -29,6 +29,8 @@ const HEALTH_PATHS: Record<string, string> = {
   springboot: "/actuator/health",
   nextjs: "/api/health",
   rules: "/healthz",
+  // print（2026-12-01 print 批 Task 9）：spring 形态 actuator（AuthConfig permitAll）
+  print: "/actuator/health",
 };
 const DEFAULT_HEALTH = "/health";
 

@@ -9,6 +9,7 @@ import { CookieJar } from "tough-cookie";
 import { wrapper } from "axios-cookiejar-support";
 
 import { recordProbe } from "./live-floor.js";
+import { mintPrintToken } from "./print-token.js";
 import { loadDiskToken, saveDiskToken } from "./token-store.js";
 
 import type { Probe } from "./compare.js";
@@ -51,6 +52,25 @@ export function client(target: Target): AxiosInstance {
  * 响应 shape 不分叉的契约。
  */
 export async function login(target: Target, force = false): Promise<string> {
+  // print 分支（2026-12-01 print 批 Task 9）：print 无登录端点（resource server
+  // 形状，只认 Bearer JWT）→ 走 CT 侧 RS256 fixture 铸 token（src/print-token.ts）。
+  // 缓存/落盘语义照旧（同 key 复用；probeRequest 401 force 自愈重铸）。
+  // CT_PRINT_TENANT：print 侧只断言 tenant_id claim 非空（requireTenant），不查库。
+  if (target.name === "print") {
+    if (!force) {
+      const cached = tokenCache.get(target.name);
+      if (cached) return cached;
+      const disk = loadDiskToken(target.name);
+      if (disk) {
+        tokenCache.set(target.name, disk);
+        return disk;
+      }
+    }
+    const minted = mintPrintToken({ tenantId: "ct-print-tenant" });
+    tokenCache.set(target.name, minted);
+    saveDiskToken(target.name, minted);
+    return minted;
+  }
   // 5.54 live 实证：每次探针都全量 login（单次 7.5-8s）× 全套件数百探针 = 主要耗时源，
   // gate L4 3600s 封顶被 login 洪水打穿（EXIT=2 超时）。按 target 缓存 token——
   // 在册约束是「token 不跨后端复用」（跨后端陈旧 token 401），同后端复用不受限；
