@@ -6,6 +6,7 @@
 
 ## [Unreleased]
 
+- chore(ct): **RS256 自铸私钥件 `.state/print-ct-rsa.json` 补 .gitignore（2026-12-01 print 立项批次终审 A1）**：print 断言自铸 RSA 密钥现落 `.state/print-ct-rsa.json`（untracked 裸奔），追加 ignore 防 id_rsa 形私钥误入库；无代码/断言改动。
 - test(ct): **print 三端点断言注册（2026-12-01 人批三端点提案；print 立项批次 Task 9，与 shared 契约 M06.F11 同批同步）**：新 `tests/print.test.ts` 三 describe（I01 render 200 %PDF/application/pdf + 400 FIELD_SCHEMA_MISMATCH missingKeys 全量对称差 + 404 TEMPLATE_NOT_FOUND + 401 UNAUTHORIZED 匿名 + 403 FORBIDDEN 缺 tenant_id claim；I02 templates 清单含 105 四字段；I03 schema UUID sentinel 404 + 现行模板 {code,fieldKeys} 升序）——target 定格 [print] 单目标钉值（独立渲染服务 :5215，家族其余后端无 print 路由）。鉴权自举：print 是 resource server（无登录端点、Nimbus JWKS/RS256，家族 IdP 是 HS256 无 JWKS）→ 新 `src/print-token.ts`（RSA-2048 密钥落 `.state/print-ct-rsa.json` 跨进程复用 + 127.0.0.1:5799 JWKS HTTP fixture 字面端口 EADDRINUSE 复用 + mintPrintToken RS256；print 侧启动约定 `PRINT_AUTH_JWK_SET_URI=http://localhost:5799/jwks.json`）；`login()` print 分支铸 token（缓存/落盘/401 force 自愈语义照旧）。targets.ts +print:5215、prewarm HEALTH_PATHS +print /actuator/health。验证链：tsc exit 0 + L2 §1 forward 132/132（print 三端点全covered）+ unit 模式 print.test.ts 10 skipped 收集干净（gate L4 无 CONTRACT_TARGETS 不打 print）。
 - test(ct): **批R34人裁1 工序一同步——POST /api/inspection/parameters body 删 rawName/canonicalName（2026-11-29 人裁，shared 契约删四列同批）**：inspection-dictionary-write.test.ts 创建参数用例 body 收敛 code/name 两必填（SSOT CreateInspectionParameterRequest 注释同步）；双后端断言 200/201 面不变。
 

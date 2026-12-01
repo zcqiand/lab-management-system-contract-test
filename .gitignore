@@ -35,3 +35,6 @@ vitest-4way*
 
 # 可再生件（正式区/临时区纪律：过程件进 _work/，_work 整体不入库；2026-10-24 人裁）
 _work/
+
+# RS256 自铸私钥（print 断言 token 铸造，print 立项批次终审 A1：私钥不入库）
+.state/print-ct-rsa.json
