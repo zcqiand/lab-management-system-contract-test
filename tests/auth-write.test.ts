@@ -18,6 +18,7 @@ import {
   probeRequest,
   SEED_USER,
 } from "../src/http.js";
+import { mintLabToken } from "../src/lab-token.js";
 import { type Target, selectedTargets } from "../src/targets.js";
 
 const targets: Target[] = selectedTargets();
@@ -26,6 +27,21 @@ const live = targets.length >= 2;
 // refresh 真路径目标（Task 3 rules + Task 5 nextjs）：缺字段 → 401（ADR-0019）
 // garbage RT → 401（verify typ=refresh 验签闸）。
 const REFRESH_STRICT_TARGETS = new Set(["rules", "nextjs"]);
+
+// require-tenant 401/403 分档目标（2026-12-05 三缺陷批③）：rules/nextjs 已落
+// R16 canonical 语义（rules 6b29a09 / nextjs 6517279），钉 401/403 逐字面；
+// 其余目标维持匿名-401 宽档（anonymous-401.test.ts 面不动）。
+const TENANT_GUARD_TARGETS = new Set(["rules", "nextjs"]);
+
+/** 解 JWT payload（CT 侧只读：sub/tenant_id 受控实验用）。非 3 段即断言失败。 */
+function decodeJwtClaims(jwt: string): { sub?: string; tenant_id?: string } {
+  const parts = jwt.split(".");
+  expect(parts.length, `期望 3 段 JWT，实得 ${parts.length} 段`).toBe(3);
+  return JSON.parse(Buffer.from(parts[1]!, "base64url").toString("utf8")) as {
+    sub?: string;
+    tenant_id?: string;
+  };
+}
 
 // rules（X18 微服务）auth 最小面 = login/me/refresh（M01.F05.I01 + M00.F01.I01 +
 // M01.F05.I04）；switch-tenant/sso/menus/permissions/native-login/logout 挂账 R3+
@@ -94,8 +110,14 @@ describe.skipIf(!live)(
             body.refreshToken,
             `${target.name} 新 refreshToken 必须轮换（≠ 旧 RT，saas 轮换语义）`,
           ).not.toBe(oldRt);
-          expect(body.user, `${target.name} LoginResponse.user 必填`).toBeTruthy();
-          expect(body.tenants, `${target.name} LoginResponse.tenants 必填`).toBeTruthy();
+          expect(
+            body.user,
+            `${target.name} LoginResponse.user 必填`,
+          ).toBeTruthy();
+          expect(
+            body.tenants,
+            `${target.name} LoginResponse.tenants 必填`,
+          ).toBeTruthy();
         }, 30_000);
 
         it(`${target.name} refresh(garbage RT) → 401`, async () => {
@@ -118,6 +140,73 @@ describe.skipIf(!live)(
             r.status,
             `${target.name} refresh(缺字段) 期望 401（ADR-0019 禁兜底）实得 ${r.status}`,
           ).toBe(401);
+        }, 30_000);
+
+        // === 2026-12-05 三缺陷批②：租户保留链契约面 ===
+        it(`${target.name} login RT 嵌已选租户 claim（与 token 同租户）`, async () => {
+          const http = client(target);
+          const loginRes = await http.post("/api/auth/login", SEED_USER);
+          expect(loginRes.status).toBe(200);
+          const loginBody = loginRes.data as {
+            token: string;
+            refreshToken: string;
+          };
+          const tokenClaims = decodeJwtClaims(loginBody.token);
+          const rtClaims = decodeJwtClaims(loginBody.refreshToken);
+          expect(
+            rtClaims.tenant_id,
+            `${target.name} RT 必须嵌已选租户 claim（批②，refresh 保留链锚）`,
+          ).toBe(tokenClaims.tenant_id);
+        }, 30_000);
+
+        it(`${target.name} refresh(Authorization 头过期 access token) → 头 claim 保留已选租户（switch 后不回摆）`, async () => {
+          const http = client(target);
+          const loginRes = await http.post("/api/auth/login", SEED_USER);
+          expect(loginRes.status).toBe(200);
+          const loginBody = loginRes.data as {
+            token: string;
+            refreshToken: string;
+            tenants?: { tenantId: string }[];
+          };
+          const claims = decodeJwtClaims(loginBody.token);
+          // 取租户集末位（≠ login 已选首租户时即证明「头 claim 胜 RT claim」）
+          const tenantList = loginBody.tenants ?? [];
+          expect(
+            tenantList.length,
+            `${target.name} 登录响应必须带租户集（保留链前置）`,
+          ).toBeGreaterThan(0);
+          const chosenTenant =
+            tenantList[tenantList.length - 1]!.tenantId ?? claims.tenant_id;
+          // 铸已过期 access token（ttlSeconds 负值）：refresh 路由必须
+          // ignoreExpiration 验签信其租户 claim（批②链第一环）
+          const expired = mintLabToken({
+            sub: claims.sub,
+            tenantId: chosenTenant,
+            ttlSeconds: -60,
+          });
+          const r = await http.post(
+            "/api/auth/refresh",
+            { refreshToken: loginBody.refreshToken },
+            { headers: { authorization: `Bearer ${expired}` } },
+          );
+          expect(
+            r.status,
+            `${target.name} refresh(头链保留) 期望 200 实得 ${r.status} body=${JSON.stringify(r.data).slice(0, 300)}`,
+          ).toBe(200);
+          const newClaims = decodeJwtClaims(
+            (r.data as { token: string }).token,
+          );
+          expect(
+            newClaims.tenant_id,
+            `${target.name} 新 token 租户必须保 Authorization 头 claim（不回摆首租户）`,
+          ).toBe(chosenTenant);
+          const newRtClaims = decodeJwtClaims(
+            (r.data as { refreshToken: string }).refreshToken,
+          );
+          expect(
+            newRtClaims.tenant_id,
+            `${target.name} 轮换 RT 必须同步嵌保下来的租户`,
+          ).toBe(chosenTenant);
         }, 30_000);
       } else {
         it(`${target.name} refresh(有效 token) → 200 + 新 token`, async () => {
@@ -291,3 +380,88 @@ describe.skipIf(!live)(
 // 形状锁已契约化为 shared OpenAPI 静态断言（tests/mytenant-shape.test.ts，spec §3.3）。
 // 真后端 happy-path 需 saas 授权码 + state cookie 完整舞步，Phase 3 跟进（当前真后端
 // 只跑上方 invalid-code 冒烟）。
+
+// M96.F02.I06 require-tenant 401/403 分档（2026-12-05 三缺陷批③，rules 6b29a09 /
+// nextjs 6517279）——R16 canonical 语义契约化：
+//   缺头/garbage/验签失败 → 401「missing or invalid bearer token」
+//   有效签名缺 tenant_id claim → 403 FORBIDDEN「tenant_id claim is required (ADR-0019)」
+// 受控实验：自铸 token（src/lab-token.ts）只操纵目标 claim，sub 照抄真实登录
+// token——403 用例与 200 用例除 tenant_id 外全等，排除混淆变量。
+//
+// 探针路径按 target 映射（2026-11-23 rules 域直连改造后两仓业务面不相交：
+// nextjs 只剩自有域 BFF、rules 只承载搬过去的 rules 域）——各取一个
+// requireTenant 守卫的 GET list 端点，语义同形（缺 claim 403 / 带 claim 200 /
+// garbage 401 只看守卫不看数据面）。
+const TENANT_GUARD_PROBE_PATH: Record<string, string> = {
+  rules: "/api/inspection/standards",
+  nextjs: "/api/inspection/specialties",
+};
+
+describe.skipIf(!live)(
+  "M96.F02.I06 require-tenant 401/403 分档 / M00.F01.I02",
+  () => {
+    for (const target of targets) {
+      if (!TENANT_GUARD_TARGETS.has(target.name)) continue;
+      const probePath = TENANT_GUARD_PROBE_PATH[target.name]!;
+
+      it(`${target.name} 有效签名缺 tenant_id claim → 403 FORBIDDEN 逐字面`, async () => {
+        const http = client(target);
+        const loginRes = await http.post("/api/auth/login", SEED_USER);
+        expect(
+          loginRes.status,
+          `${target.name} 裸登录期望 200 实得 ${loginRes.status}`,
+        ).toBe(200);
+        const claims = decodeJwtClaims(
+          (loginRes.data as { token: string }).token,
+        );
+        const noTenant = mintLabToken({ sub: claims.sub });
+        const r = await probeGet(target, probePath, noTenant);
+        expect(
+          r.status,
+          `${target.name} 缺 claim 期望 403 实得 ${r.status} body=${JSON.stringify(r.body).slice(0, 300)}`,
+        ).toBe(403);
+        expect(r.body).toEqual({
+          code: "FORBIDDEN",
+          message: "tenant_id claim is required (ADR-0019)",
+        });
+      }, 30_000);
+
+      it(`${target.name} 自铸 token 带真租户 claim → 200（fixture 与服务同源密钥）`, async () => {
+        const http = client(target);
+        const loginRes = await http.post("/api/auth/login", SEED_USER);
+        expect(loginRes.status).toBe(200);
+        const claims = decodeJwtClaims(
+          (loginRes.data as { token: string }).token,
+        );
+        expect(
+          claims.tenant_id,
+          `${target.name} 登录 token 必须带 tenant_id（受控实验锚）`,
+        ).toBeTruthy();
+        const minted = mintLabToken({
+          sub: claims.sub,
+          tenantId: claims.tenant_id,
+        });
+        const r = await probeGet(target, probePath, minted);
+        expect(
+          r.status,
+          `${target.name} 同源自铸带 claim 期望 200 实得 ${r.status} body=${JSON.stringify(r.body).slice(0, 300)}`,
+        ).toBe(200);
+      }, 30_000);
+
+      it(`${target.name} garbage bearer → 401「missing or invalid bearer token」逐字面`, async () => {
+        const http = client(target);
+        const res = await http.get(probePath, {
+          headers: { authorization: "Bearer ct-garbage.token.value" },
+        });
+        expect(
+          res.status,
+          `${target.name} garbage bearer 期望 401 实得 ${res.status}`,
+        ).toBe(401);
+        expect(res.data).toEqual({
+          code: "UNAUTHORIZED",
+          message: "missing or invalid bearer token",
+        });
+      }, 30_000);
+    }
+  },
+);
