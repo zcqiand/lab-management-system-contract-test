@@ -1,6 +1,6 @@
 # 建築エンジニアリング実験室管理システム契約整合性検証リポジトリ
 
-[简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | 日本語
+[English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | 日本語
 
 建築エンジニアリング実験室管理システム契約整合性検証リポジトリ（`lab-management-system-contract-test`）——システムの位置づけを一文で（未定）。
 
