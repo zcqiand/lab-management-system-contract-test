@@ -144,6 +144,11 @@ jobs:
         run: |
           set -e
           mkdir -p .runtime-logs
+          # REQ-2026-044 批② 2026-12-14 修：log 落 CT 仓的 .runtime-logs（tail/upload
+          # 都读这里），不落 sibling——sibling 全新克隆无该目录，相对重定向直接 ENOENT
+          # （aspnetcore/springboot/nextjs 三进程全没起来，healthcheck 90s 假红；
+          # 此前被 gen:shared ENOENT 遮住 36 连红不可达，CI 全克隆环境才暴露）
+          LOGDIR="$PWD/.runtime-logs"
           PIDS=()
 
           # DATABASE_URL 三方言按后端注入：上方 job 级 postgresql:// URI 只服务 nextjs
@@ -152,11 +157,11 @@ jobs:
           # aspnetcore deploy 注入；恒 ef 后无 provider key，2026-09-20 人裁）。springboot 吃 jdbc: 前缀。
           (cd ../lab-management-system-aspnetcore && nohup env \
             DATABASE_URL="Host=localhost;Port=5432;Database=lab_dev;Username=lab;Password=lab" \
-            dotnet run --project src/Lab.AspNetCore.csproj > .runtime-logs/aspnetcore.log 2>&1) & PIDS+=($!)
+            dotnet run --project src/Lab.AspNetCore.csproj > "$LOGDIR/aspnetcore.log" 2>&1) & PIDS+=($!)
           (cd ../lab-management-system-springboot && nohup env \
             DATABASE_URL="jdbc:postgresql://localhost:5432/lab_dev" DATABASE_USER=lab DATABASE_PASSWORD=lab \
-            mvn -q spring-boot:run > .runtime-logs/springboot.log 2>&1) & PIDS+=($!)
-          (cd ../lab-management-system-nextjs && nohup npm run dev > .runtime-logs/nextjs.log 2>&1) & PIDS+=($!)
+            mvn -q spring-boot:run > "$LOGDIR/springboot.log" 2>&1) & PIDS+=($!)
+          (cd ../lab-management-system-nextjs && nohup npm run dev > "$LOGDIR/nextjs.log" 2>&1) & PIDS+=($!)
 
           cleanup() {
             echo "::group::cleanup: killing ${#PIDS[@]} children + grandchildren"
