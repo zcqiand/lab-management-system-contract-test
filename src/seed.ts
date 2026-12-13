@@ -23,10 +23,13 @@ export const SEED = {
     district: "TENANT-002",
     thirdParty: "TENANT-003",
   },
-  /** 字典 smoke seed（V015）+ seed 快照 inspection_specialties 共有的 code。 */
+  /** seed 快照 inspection_specialties 共有的 code。
+   *  smokeSpecialty（SP-SMK-001）字面量已删（2026-12-13 残留源收口，queue 件 3）：
+   *  V015 smoke seed 已退役（shared f29abdb 删种子行，迁移文件移除），本镜像字面量
+   *  成为灌源家族——消费方（如 aspnetcore Ef harness fixture）照抄该 code 灌库
+   *  无 cleanup，残留三度打穿 react/angular gate 种子纯度断言。 */
   dictionary: {
     specialty: "SP01",
-    smokeSpecialty: "SP-SMK-001",
   },
 } as const;
 
