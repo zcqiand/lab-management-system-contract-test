@@ -14,7 +14,7 @@ import {
   formatDivergences,
   type Probe,
 } from "../src/compare.js";
-import { probeAll } from "../src/http.js";
+import { expectAllGone, probeAll } from "../src/http.js";
 import { withLiveExecSuite } from "../src/live-floor.js";
 import { type Target, selectedTargets } from "../src/targets.js";
 
@@ -196,5 +196,94 @@ describe.skipIf(!live)(
       assertPageList(probes, "standard-parameter"));
     it("normalize 后骨架全等（items/total 漂移，drop）", () =>
       assertBodies(probes));
+  },
+);
+
+// REQ-2026-044 批②摘面收口（ADR-0061 2026-12-13 人裁）：M06/M04 面已从全部非 rules
+// 后端摘除，未知路径一律 404（2026-12-14 live 定性普查钉值，见 src/http.ts
+// expectAllGone）；rules target 的 200 断言由上方 rulesOnly describe 承担。
+// 标题不带 M/F/I 字面（fnReporter 误吸防护）。
+describe.skipIf(!live)(
+  "REQ-2026-044 批② 摘面 404 普查（非 rules target）",
+  () => {
+    it(
+      `GET ${PATH_SPECIALTIES} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_SPECIALTIES}`, () =>
+          expectAllGone(selectedTargets(), PATH_SPECIALTIES),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_OBJECTS} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_OBJECTS}`, () =>
+          expectAllGone(selectedTargets(), PATH_OBJECTS),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_PARAMETERS} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_PARAMETERS}`, () =>
+          expectAllGone(selectedTargets(), PATH_PARAMETERS),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_STANDARDS} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_STANDARDS}`, () =>
+          expectAllGone(selectedTargets(), PATH_STANDARDS),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_LINK_SPECIALTY_OBJECT} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_LINK_SPECIALTY_OBJECT}`, () =>
+          expectAllGone(selectedTargets(), PATH_LINK_SPECIALTY_OBJECT),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_LINK_OBJECT_PARAMETER} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_LINK_OBJECT_PARAMETER}`, () =>
+          expectAllGone(selectedTargets(), PATH_LINK_OBJECT_PARAMETER),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_LINK_OBJECT_STANDARD} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_LINK_OBJECT_STANDARD}`, () =>
+          expectAllGone(selectedTargets(), PATH_LINK_OBJECT_STANDARD),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_LINK_STANDARD_PARAMETER} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_LINK_STANDARD_PARAMETER}`, () =>
+          expectAllGone(selectedTargets(), PATH_LINK_STANDARD_PARAMETER),
+        );
+      },
+      180_000,
+    );
   },
 );

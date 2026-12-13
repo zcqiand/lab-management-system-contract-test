@@ -179,6 +179,32 @@ export async function probeAll(
 }
 
 /**
+ * REQ-2026-044 批②摘面断言 —— 对非 rules 目标探同一路径，断言一律 404。
+ *
+ * 定性普查（2026-12-14 live，17 代表路径 × 8 target）钉值：M06/M04 摘面后
+ * 7 个非 rules 后端全 404（nextjs 已根修 catch-all HTML(200) 假红），rules 全 200。
+ * rules target 的 200 断言由各测试文件 rulesOnly describe 承担，本 helper 只管「摘干净」。
+ */
+export async function expectAllGone(
+  targets: readonly Target[],
+  path: string,
+): Promise<Probe[]> {
+  // vitest 的 expect 动态取：http.ts 也在 globalSetup 链上被引入（非 worker 上下文，
+  // 顶层 import vitest 会炸「failed to access internal state」），异步函数内动态 import 即可。
+  const { expect } = await import("vitest");
+  const nonRules = targets.filter((t) => t.name !== "rules");
+  const probes = await probeAll(nonRules, path);
+  const wrong = probes.filter((p) => p.status !== 404);
+  expect(
+    wrong,
+    `摘面路径 ${path} 应在全部非 rules 后端 404，实测偏差: ${wrong
+      .map((p) => `${p.target}=${p.status}`)
+      .join(", ") || "无"}`,
+  ).toEqual([]);
+  return probes;
+}
+
+/**
  * M96.F02 探针——method-通用包装。第一批（Tier A 只读）只走 GET，留 method 字段
  * 是为了 Phase 2 写端点不用改名。`method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"`
  * 后续在加写支持时一并实现分支。

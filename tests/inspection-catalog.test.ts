@@ -15,7 +15,7 @@ import {
   formatDivergences,
   type Probe,
 } from "../src/compare.js";
-import { probeAll } from "../src/http.js";
+import { expectAllGone, probeAll } from "../src/http.js";
 import { withLiveExecSuite } from "../src/live-floor.js";
 import { type Target, selectedTargets } from "../src/targets.js";
 
@@ -179,5 +179,54 @@ describe.skipIf(!live)(
     it("seed 首行 shape（code）", () => assertCodeShape(probes, "grades"));
     it("normalize 后骨架全等（items/total 漂移，drop）", () =>
       assertBodies(probes, "grades"));
+  },
+);
+
+// REQ-2026-044 批②摘面收口（ADR-0061 2026-12-13 人裁）：M06/M04 面已从全部非 rules
+// 后端摘除，未知路径一律 404（2026-12-14 live 定性普查钉值，见 src/http.ts
+// expectAllGone）；rules target 的 200 断言由上方 rulesOnly describe 承担。
+// 标题不带 M/F/I 字面（fnReporter 误吸防护）。
+describe.skipIf(!live)(
+  "REQ-2026-044 批② 摘面 404 普查（非 rules target）",
+  () => {
+    it(
+      `GET ${PATH_BRANDS} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_BRANDS}`, () =>
+          expectAllGone(selectedTargets(), PATH_BRANDS),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_MODELS} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_MODELS}`, () =>
+          expectAllGone(selectedTargets(), PATH_MODELS),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_SPECS} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_SPECS}`, () =>
+          expectAllGone(selectedTargets(), PATH_SPECS),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_GRADES} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_GRADES}`, () =>
+          expectAllGone(selectedTargets(), PATH_GRADES),
+        );
+      },
+      180_000,
+    );
   },
 );

@@ -21,7 +21,12 @@
 // OBJ-SP01-P7）+ techReq ≥70 verified（sortOrder 首行）。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { probeAllRequest, probeAnonymous, probeRequest } from "../src/http.js";
+import {
+  expectAllGone,
+  probeAllRequest,
+  probeAnonymous,
+  probeRequest,
+} from "../src/http.js";
 import { withLiveExecSuite } from "../src/live-floor.js";
 import { registerCleanup, runCleanups } from "../src/teardown.js";
 import { uniqueName } from "../src/unique.js";
@@ -384,5 +389,34 @@ describe.skipIf(!live)(
     afterAll(async () => {
       await runCleanups();
     }, 60_000);
+  },
+);
+
+// REQ-2026-044 批②摘面收口（ADR-0061 2026-12-13 人裁）：M06/M04 面已从全部非 rules
+// 后端摘除，未知路径一律 404（2026-12-14 live 定性普查钉值，见 src/http.ts
+// expectAllGone）；rules target 的 200 断言由上方 rulesOnly describe 承担。
+// 标题不带 M/F/I 字面（fnReporter 误吸防护）。
+describe.skipIf(!live)(
+  "REQ-2026-044 批② 摘面 404 普查（非 rules target）",
+  () => {
+    it(
+      `GET ${PATH_EVAL} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_EVAL}`, () =>
+          expectAllGone(selectedTargets(), PATH_EVAL),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_RECORD_MISSING} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_RECORD_MISSING}`, () =>
+          expectAllGone(selectedTargets(), PATH_RECORD_MISSING),
+        );
+      },
+      180_000,
+    );
   },
 );

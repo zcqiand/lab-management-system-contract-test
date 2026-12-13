@@ -14,7 +14,7 @@ import {
   formatDivergences,
   type Probe,
 } from "../src/compare.js";
-import { probeAll } from "../src/http.js";
+import { expectAllGone, probeAll } from "../src/http.js";
 import { withLiveExecSuite } from "../src/live-floor.js";
 import { type Target, selectedTargets } from "../src/targets.js";
 
@@ -234,5 +234,64 @@ describe.skipIf(!live)(
       const divergences = compareBodies(probes, targets, DROP_LIST);
       expect(divergences, `\n${formatDivergences(divergences)}\n`).toEqual([]);
     });
+  },
+);
+
+// REQ-2026-044 批②摘面收口（ADR-0061 2026-12-13 人裁）：M06/M04 面已从全部非 rules
+// 后端摘除，未知路径一律 404（2026-12-14 live 定性普查钉值，见 src/http.ts
+// expectAllGone）；rules target 的 200 断言由上方 rulesOnly describe 承担。
+// 标题不带 M/F/I 字面（fnReporter 误吸防护）。
+describe.skipIf(!live)(
+  "REQ-2026-044 批② 摘面 404 普查（非 rules target）",
+  () => {
+    it(
+      `GET ${PATH_LIST} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_LIST}`, () =>
+          expectAllGone(selectedTargets(), PATH_LIST),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_DETAIL} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_DETAIL}`, () =>
+          expectAllGone(selectedTargets(), PATH_DETAIL),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_LINK_OBJECT} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_LINK_OBJECT}`, () =>
+          expectAllGone(selectedTargets(), PATH_LINK_OBJECT),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_LINK_STANDARD} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_LINK_STANDARD}`, () =>
+          expectAllGone(selectedTargets(), PATH_LINK_STANDARD),
+        );
+      },
+      180_000,
+    );
+
+    it(
+      `GET ${PATH_LINK_PARAMETER} → 非 rules 404`,
+      async () => {
+        await withLiveExecSuite(`摘面普查 ${PATH_LINK_PARAMETER}`, () =>
+          expectAllGone(selectedTargets(), PATH_LINK_PARAMETER),
+        );
+      },
+      180_000,
+    );
   },
 );

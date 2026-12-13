@@ -5,6 +5,7 @@
 `.state/session.json`。）
 
 ## [Unreleased]
+- test(ct): **REQ-2026-044 批② CT 摘面收口——非 rules target 对 M06/M04 面 404 断言（ADR-0061 2026-12-13 人裁）**：新 helper `src/http.ts expectAllGone(targets, path)`（vitest expect 动态 import——http.ts 在 globalSetup 引入链上，顶层 import vitest 炸 worker-state；非 rules 过滤+probeAll+404 钉值断言，偏差枚举 `target=status`）；8 个 M06/M04 文件（calc/calculation-methods/inspection-catalog/inspection-dictionary/param-interfaces/report-name-interfaces/report-names/technical-requirements）各追加「摘面 404 普查」describe，29 个 PATH_* 常量逐路径一行 `expectAllGone(selectedTargets(), PATH)`（**29 paths × 7 非 rules target = 203 断言面**）；rules target 200 断言照旧归 rulesOnly describe。钉值来自 2026-12-14 live 定性普查（17 代表路径 × 8 target，非 rules 全 404 / rules 全 200）；临时探针 `tests/_probe-gone.test.ts` 已随定性删除。验证链：unit 模式 78/78 绿（live describe 收集干净全 skip）→ live 8 文件 **138/138 全绿**（7 后端 live 起服 lab_dev + saas IdP 5101，普查同栈）；tsc exit 0；**L2 红=预期**（§3 gen-shared marker 陈旧 nextjs/react/vue 落后 shared HEAD——批② regen 波随 Task 13-16 刷新，非本批引入，勿放宽门）。兄弟仓同步清单：nextjs（catch-all HTML(200) 假红根修 a03a0c6，页面壳 `/api/*` 让路 + `/api/[...not-found]` route 404 信封，家族指纹 rules-domain-catchall-fake-red 的 nextjs 页面壳变体在案）；批②各前端仓 Task 13-16 随批。
 - fix(checker): **§2 反扫 catch-all 代理豁免（2026-12-13 人裁批，print 代理假阳性收口）**——
   `check_ssot_coverage.mjs` 反向比对加 `isCatchAllCovered`：nextjs `[...path]` 薄代理归一为
   `/prefix/{*}`，同 method 在该前缀下 shared openapi 有 ≥1 条契约路径即豁免（infra 前缀自然
