@@ -156,6 +156,15 @@ jobs:
       - name: Seed saas DB
         working-directory: ../saas-identity-platform-shared
         run: node scripts/seed-db.mjs
+        env:
+          # seed-db.mjs 目标库解析优先 DATABASE_URL（job 级值是 lab_dev，会撞
+          # dev-库破坏性护栏，49155092420 实锤）——显式覆盖成 scratch 库
+          DATABASE_URL: postgresql://lab:lab@localhost:5432/saas_ct_test
+          PG_HOST: localhost
+          PG_PORT: "5432"
+          PG_USER: lab
+          PG_PASSWORD: lab
+          PG_DATABASE: saas_ct_test
       # saas-nextjs 只需 DATABASE_URL + 自家 JWT 四键（saas-angular CI 同款最小集；
       # issuer/audience 是 saas 家族值——lab 后端只经 HTTP 消费 IdP 响应，不验 saas 签名）
       - name: Start saas IdP :5101
