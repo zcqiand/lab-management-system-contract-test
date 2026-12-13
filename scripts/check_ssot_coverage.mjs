@@ -602,6 +602,25 @@ function runReverse() {
   const contract = parseOpenApiPaths(openapiYaml);
   const contractKeys = new Set(contract.map((c) => `${c.method} ${normalizeReverse(c.path)}`));
 
+  // catch-all 代理豁免（infra 前缀自然豁免同款哲学，非清单式）：nextjs [...path]
+  // 薄代理（BFF 转发面）归一为 /prefix/{*}，其对外契约=上游服务在该前缀下的契约
+  // 路径（首例 print 代理，锚 shared 契约 M06.F11 三端点），结构性撞不上显式
+  // 路径——同 method 在该前缀下契约有 ≥1 条即豁免。豁免计数单列可审计；前缀下
+  // 无契约路径的 catch-all 照判私生。
+  const contractPathsByMethod = new Map();
+  for (const c of contract) {
+    const list = contractPathsByMethod.get(c.method) ?? [];
+    list.push(c.path);
+    contractPathsByMethod.set(c.method, list);
+  }
+  const isCatchAllCovered = (method, path) => {
+    if (!path.endsWith("/{*}")) return false;
+    const prefix = path.slice(0, -4);
+    return (contractPathsByMethod.get(method) ?? []).some((p) =>
+      p.startsWith(`${prefix}/`),
+    );
+  };
+
   console.log("");
   console.log(`── §2 reverse 端点扫描（私生端点 = 后端实现但 shared openapi.yaml 无）──`);
   console.log(`   契约基准：generated/openapi/openapi.yaml paths=${contract.length} (method×path=${contractKeys.size})`);
@@ -621,9 +640,14 @@ function runReverse() {
           ? scanAspnetRoutes(repoDir)
           : scanSpringRoutes(repoDir);
     let whitelisted = 0;
+    let proxied = 0;
     for (const ep of r.endpoints) {
       if (isInfraWhitelisted(ep.path)) {
         whitelisted++;
+        continue;
+      }
+      if (isCatchAllCovered(ep.method, ep.path)) {
+        proxied++;
         continue;
       }
       if (!contractKeys.has(`${ep.method} ${normalizeReverse(ep.path)}`)) {
@@ -631,8 +655,9 @@ function runReverse() {
       }
     }
     const unparsedNote = r.unparsed?.length ? `，unparsed=${r.unparsed.length}` : "";
+    const proxiedNote = proxied ? `，catch-all 代理豁免 ${proxied}` : "";
     console.log(
-      `   [${suffix.padEnd(11)}] 扫描 ${r.scanned} 文件 / ${r.endpoints.length} 端点，白名单豁免 ${whitelisted}${unparsedNote}`,
+      `   [${suffix.padEnd(11)}] 扫描 ${r.scanned} 文件 / ${r.endpoints.length} 端点，白名单豁免 ${whitelisted}${proxiedNote}${unparsedNote}`,
     );
     for (const u of r.unparsed ?? []) console.log(`      ⚠ 未解析（人工确认）：${u}`);
   }
