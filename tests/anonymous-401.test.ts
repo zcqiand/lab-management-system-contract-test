@@ -50,8 +50,41 @@ interface Tagged {
 }
 
 const targets: Target[] = selectedTargets();
-// live 阈值 ≥1：单目标 nextjs 也跑第一个 it（18 路径 × 1 目标 = 18 探针全 401）；
-// 三后端一致性（第二个 it）需 ≥2 目标才 run。
+// ADR-0061 / REQ-2026-044 批①（2026-12-13 人裁）：M06 全域 + M04 四码表收敛 rules
+// 服务——匿名 401 探针对这些路径只剩 rules target；B3 流程域路径维持全 target。
+const RULES_ONLY_PATHS: ReadonlySet<string> = new Set([
+  "/api/catalog/brands",
+  "/api/catalog/models",
+  "/api/catalog/specs",
+  "/api/catalog/grades",
+  "/api/technical-requirements",
+  "/api/inspection/specialties",
+  "/api/inspection/objects",
+  "/api/inspection/parameters",
+  "/api/inspection/standards",
+  "/api/report-names",
+  "/api/calculation-methods",
+  "/api/param-interfaces",
+  "/api/inspection/links/specialty-object",
+]);
+const rulesOnly = targets.filter((t) => t.name === "rules");
+// B3 流程域（合同/接样/样品/检测记录/汇总）留各栈（ADR-0061 裁量②）：
+// rules 不承接也不承接过——这些路径排除 rules target。
+const B3_PATHS: ReadonlySet<string> = new Set([
+  "/api/contracts",
+  "/api/receipts",
+  "/api/samples",
+  "/api/test-records",
+  "/api/summary",
+]);
+function targetsForPath(path: string): Target[] {
+  if (RULES_ONLY_PATHS.has(path)) return rulesOnly;
+  return B3_PATHS.has(path)
+    ? targets.filter((t) => t.name !== "rules")
+    : targets;
+}
+// live 阈值 ≥1：单目标 nextjs 也跑第一个 it；
+// 多后端一致性（第二个 it）需 ≥2 目标才 run。
 const live = targets.length >= 1;
 const multiTarget = targets.length >= 2;
 
@@ -64,7 +97,8 @@ describe.skipIf(!live)(
       tagged = [];
       await withLiveExecSuite(ctx.name, async () => {
         for (const path of ALL_PATHS) {
-          for (const t of targets) {
+          const pathTargets = targetsForPath(path);
+          for (const t of pathTargets) {
             const res = await probeAnonymous(t, path);
             tagged.push({ path, target: t.name, status: res.status });
           }

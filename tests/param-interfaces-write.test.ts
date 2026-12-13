@@ -115,10 +115,12 @@ describe.skipIf(!live)(
   "M96.F02.I07 POST /api/param-interfaces/links 四方比对 / M04.F06.I03",
   () => {
     for (const target of targets) {
-      it(`${target.name} link(PRM, PI) → 201（fresh 建行；dup 400 由后端预查）`, async () => {
+      it(`${target.name} link(PRM, PI) → 204（契约 links POST=204 幂等 upsert；dup 400 由后端预查）`, async () => {
         // 前置清残留（上次残跑可能留下同三元组）：unlink 幂等 204，状态不看。
-        // 净场后单发 POST = fresh 插入，nextjs/rules 逐字面同语义（R2 终审
-        // I-2 修正后 rules 弃 204 upsert）→ 断言精确 201 钉死语义防分叉回归。
+        // 净场后单发 POST = 幂等 upsert → 契约 204（shared openapi
+        // /api/param-interfaces/links post responses='204'；REQ-2026-044 批①
+        // Task 4 统一状态面：links POST 一律 204——REQ-2026-043 I-2 的
+        // 201 钉面随批退役）。
         await probeRequest(target, {
           method: "DELETE",
           path: "/api/param-interfaces/links",
@@ -135,7 +137,7 @@ describe.skipIf(!live)(
             paramInterfaceCode: SEED_INTERFACE,
           },
         });
-        expect(r.status, `${target.name} link 期望 201 实得 ${r.status}`).toBe(201);
+        expect(r.status, `${target.name} link 期望 204 实得 ${r.status}`).toBe(204);
       }, 30_000);
     }
   },

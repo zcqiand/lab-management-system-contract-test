@@ -28,15 +28,15 @@ const PATH_LINK_OBJECT_STANDARD = "/api/inspection/links/object-standard";
 const PATH_LINK_STANDARD_PARAMETER = "/api/inspection/links/standard-parameter";
 
 const targets: Target[] = selectedTargets();
-const live = targets.length >= 2;
-// rules（X18，2026-11-23 标准三件套直连批）只实现 standards/parameters/
-// standard-parameter links 三件套——specialties/objects/其余三 links 未落地
-// （Fastify 404，R3+ 收敛挂账），这些 describe 的 target 集剔除 rules。
-// 终审修3（2026-11-24）：nextjs 迁移域 30 路由物理删除（直连批 T6——浏览器直连
-// rules 5214），standards/parameters/standard-parameter 三件套在 nextjs 已 404，
-// 不再是活目标——三件套 describe 的 target 集同步剔除 nextjs（留驻域仍含 nextjs）。
-const targetsWithoutRules = targets.filter((t) => t.name !== "rules");
-const targetsWithoutNextjs = targets.filter((t) => t.name !== "nextjs");
+// rules 单目标常态（calc.test.ts:49 同款）：live 阈值 ≥1
+const live = targets.length >= 1;
+// ADR-0061 / REQ-2026-044 批①（2026-12-13 人裁）：M06 全域 + M04 四码表收敛
+// rules 服务，前端直连——本文件 8 个端点全部只剩 rules target 断言（单目标）。
+// 历史注记：2026-11-24 终审修3 曾剔除 nextjs 三件套（迁移域 30 路由物理删除）；
+// 2026-11-23 剔除 rules（当时 specialties/objects 未落地）——批① 承接后翻转。
+// 注：过滤后 targets <2 时骨架比对空转（compareBodies 对 probes<2 返回 []）——
+// 单目标下 200/envelope 断言面仍有效，骨架比对空转待批② 后端摘面后随批清理。
+const rulesOnly = targets.filter((t) => t.name === "rules");
 // 注：过滤后 targets <2 时骨架比对空转（compareBodies 对 probes<2 返回 []）——
 // 剔除集只影响比对 oracle 数，不影响 200/envelope 断言面。
 
@@ -75,7 +75,7 @@ describe.skipIf(!live)(
     let probes: Probe[];
     beforeAll(async (ctx) => {
       probes = await withLiveExecSuite(ctx.name, () =>
-        probeAll(targetsWithoutRules, PATH_SPECIALTIES),
+        probeAll(rulesOnly, PATH_SPECIALTIES),
       );
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "specialties"));
@@ -91,7 +91,7 @@ describe.skipIf(!live)(
     let probes: Probe[];
     beforeAll(async (ctx) => {
       probes = await withLiveExecSuite(ctx.name, () =>
-        probeAll(targetsWithoutRules, PATH_OBJECTS),
+        probeAll(rulesOnly, PATH_OBJECTS),
       );
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "objects"));
@@ -107,7 +107,7 @@ describe.skipIf(!live)(
     let probes: Probe[];
     beforeAll(async (ctx) => {
       probes = await withLiveExecSuite(ctx.name, () =>
-        probeAll(targetsWithoutNextjs, PATH_PARAMETERS),
+        probeAll(rulesOnly, PATH_PARAMETERS),
       );
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "parameters"));
@@ -123,7 +123,7 @@ describe.skipIf(!live)(
     let probes: Probe[];
     beforeAll(async (ctx) => {
       probes = await withLiveExecSuite(ctx.name, () =>
-        probeAll(targetsWithoutNextjs, PATH_STANDARDS),
+        probeAll(rulesOnly, PATH_STANDARDS),
       );
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "standards"));
@@ -139,7 +139,7 @@ describe.skipIf(!live)(
     let probes: Probe[];
     beforeAll(async (ctx) => {
       probes = await withLiveExecSuite(ctx.name, () =>
-        probeAll(targetsWithoutRules, PATH_LINK_SPECIALTY_OBJECT),
+        probeAll(rulesOnly, PATH_LINK_SPECIALTY_OBJECT),
       );
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "specialty-object"));
@@ -155,7 +155,7 @@ describe.skipIf(!live)(
     let probes: Probe[];
     beforeAll(async (ctx) => {
       probes = await withLiveExecSuite(ctx.name, () =>
-        probeAll(targetsWithoutRules, PATH_LINK_OBJECT_PARAMETER),
+        probeAll(rulesOnly, PATH_LINK_OBJECT_PARAMETER),
       );
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "object-parameter"));
@@ -171,7 +171,7 @@ describe.skipIf(!live)(
     let probes: Probe[];
     beforeAll(async (ctx) => {
       probes = await withLiveExecSuite(ctx.name, () =>
-        probeAll(targetsWithoutRules, PATH_LINK_OBJECT_STANDARD),
+        probeAll(rulesOnly, PATH_LINK_OBJECT_STANDARD),
       );
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "object-standard"));
@@ -187,7 +187,7 @@ describe.skipIf(!live)(
     let probes: Probe[];
     beforeAll(async (ctx) => {
       probes = await withLiveExecSuite(ctx.name, () =>
-        probeAll(targetsWithoutNextjs, PATH_LINK_STANDARD_PARAMETER),
+        probeAll(rulesOnly, PATH_LINK_STANDARD_PARAMETER),
       );
     }, 180_000);
     it("每个目标都返回 200", () =>
