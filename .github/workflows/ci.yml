@@ -54,10 +54,14 @@ jobs:
       # （REQ-2026-023 2026-10-11：LAB_AUTH_DEV_PASSWORD / Lab__Auth__DevPassword 已随
       # 原生登录代理 saas IdP 退役——凭据真源=saas 库。）
       LAB_CORS_ALLOWED_ORIGINS: http://localhost:5201,http://localhost:5202,http://localhost:5203,http://localhost:5101
-      # springboot 恒真链 SSO env（no-sso profile 已删，2026-09-20 人裁）：SaasAuthClient
-      # 构造期 fail-fast，5 个 saas key 缺一启动即崩；BASE_URL 指黑洞端口——瞬时
-      # ECONNREFUSED → 登录降级空菜单快照（与 SAAS_IDP_URL 同款），比对不依赖外部 saas。
-      LAB_SAAS_BASE_URL: http://127.0.0.1:9
+      # REQ-2026-044 批② 2026-12-14 翻正：黑洞 :9 是 REQ-2026-023 之前「本地 dev
+      # 密码登录 + 菜单快照降级」时代的形状；原生登录代理 saas IdP 后登录链 500/502
+      # 连锁全 suite 红（run 49153340172 实锤：17 文件 failed 全是 prewarm 登录抛错）。
+      # 正典=本地满档收敛配方（contract-test-run-live.md 5.136 recipe①）：saas IdP
+      # 5101 起且已 seed。CI 镜像同款（下方「saas IdP 基座」段，saas-angular CI 同形状）。
+      # 容差面核对过：auth-read:78 接受 {200,503}、auth-write:367 接受 502——真 IdP
+      # 下仍绿。降级语义单测（prewarm.test.ts）是 unit 层故障注入，不依赖黑洞。
+      LAB_SAAS_BASE_URL: http://127.0.0.1:5101
       LAB_SAAS_CLIENT_ID: lab-management
       LAB_SAAS_CLIENT_SECRET: lab-management-secret
       LAB_SAAS_DEFAULT_TENANT_ID: "00000000-0000-0000-0000-000000000001"
@@ -65,9 +69,8 @@ jobs:
       LAB_SAAS_SERVICE_PASSWORD: dev123456
       LAB_SAAS_SERVICE_CLIENT_ID: lab-management
       # nextjs login route requireEnv(SAAS_IDP_URL)，缺失登录 500 级联全挂。
-      # 指黑洞端口：serviceLogin 瞬时失败 → 空菜单快照（saas 不可达降级语义，契约等价），
-      # live/CI 三方比对不依赖外部 saas 部署（start-family.sh 同步）。
-      SAAS_IDP_URL: http://127.0.0.1:9
+      # REQ-2026-044 批② 2026-12-14 翻正为真 IdP（见上方 LAB_SAAS_BASE_URL 注记）。
+      SAAS_IDP_URL: http://127.0.0.1:5101
       TRACE_MAP: "1"
       CONTRACT_TARGETS: nextjs,aspnetcore,springboot
       # 2026-09-02 lab 与 saas 家族端口错开可并行（conventions §6 + contract-test-run-live.md）。
@@ -113,6 +116,67 @@ jobs:
       # 缺 rules sibling = nextjs gen 步 ENOENT 连红，CT 49148006277 实锤指纹）
       - name: Checkout rules sibling
         run: git clone --depth 1 https://x-access-token:${GITHUB_TOKEN}@github.com/zcqiand/lab-management-system-rules.git ../lab-management-system-rules
+
+      # ── saas IdP 基座（REQ-2026-044 批② 2026-12-14）─────────────────────────
+      # 登录链硬依赖 saas IdP（凭据真源=saas 库），CI 必须起真 IdP——镜像
+      # saas-identity-platform-angular CI 的真化基座形状：同 PG service 建独立
+      # scratch 库 saas_ct_test（不碰 lab_dev），saas shared migrate+seed，
+      # saas-nextjs 起在 :5101。种子自带 oauth_client lab-management/
+      # lab-management-secret + alice（与 job 级 LAB_SAAS_* env 同值同源）。
+      - name: Checkout saas shared + nextjs siblings
+        run: |
+          set -e
+          git clone --depth 1 https://x-access-token:${GITHUB_TOKEN}@github.com/zcqiand/saas-identity-platform-shared.git ../saas-identity-platform-shared
+          git clone --depth 1 https://x-access-token:${GITHUB_TOKEN}@github.com/zcqiand/saas-identity-platform-nextjs.git ../saas-identity-platform-nextjs
+      - name: Install saas IdP siblings dependencies
+        run: |
+          set -e
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
+        working-directory: ../saas-identity-platform-shared
+      - name: Install saas nextjs dependencies
+        run: npm ci --no-audit --no-fund
+        working-directory: ../saas-identity-platform-nextjs
+      # service 的 POSTGRES_USER=lab 即容器 superuser——lab 用户可直接 CREATE DATABASE
+      - name: Create saas scratch DB
+        run: PGPASSWORD=lab psql -h localhost -U lab -d lab_dev -c "CREATE DATABASE saas_ct_test"
+      - name: Migrate saas DB
+        working-directory: ../saas-identity-platform-shared
+        run: node scripts/migrate-db.mjs
+        env:
+          PG_HOST: localhost
+          PG_PORT: "5432"
+          PG_USER: lab
+          PG_PASSWORD: lab
+          PG_DATABASE: saas_ct_test
+      - name: Seed saas DB
+        working-directory: ../saas-identity-platform-shared
+        run: node scripts/seed-db.mjs
+      # saas-nextjs 只需 DATABASE_URL + 自家 JWT 四键（saas-angular CI 同款最小集；
+      # issuer/audience 是 saas 家族值——lab 后端只经 HTTP 消费 IdP 响应，不验 saas 签名）
+      - name: Start saas IdP :5101
+        working-directory: ../saas-identity-platform-nextjs
+        run: |
+          set -e
+          # log 落 CT 仓 .runtime-logs（layer-2 指纹：目录必须先建后重定向）
+          mkdir -p ../lab-management-system-contract-test/.runtime-logs
+          nohup env \
+            DATABASE_URL=postgresql://lab:lab@localhost:5432/saas_ct_test \
+            JWT_SIGNING_KEY=ci-saas-jwt-secret-phase2-0123456789abcdef \
+            JWT_ISSUER=saas-identity-platform \
+            JWT_AUDIENCE=saas-identity-platform-clients \
+            JWT_TTL_SECONDS="3600" \
+            npm run dev > ../lab-management-system-contract-test/.runtime-logs/saas-idp.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -sf http://localhost:5101/api/health; then
+              echo "saas IdP :5101 healthy"; exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::saas IdP healthcheck failed within 90s"
+          tail -n 30 ../lab-management-system-contract-test/.runtime-logs/saas-idp.log || true
+          exit 1
+      # ── saas IdP 基座完 ─────────────────────────────────────────────────────
 
       # 各仓依赖安装（前置，避免 healthcheck 阶段再 compile）
       - name: aspnetcore restore
