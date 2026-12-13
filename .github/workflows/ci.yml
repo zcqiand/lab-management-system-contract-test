@@ -49,6 +49,14 @@ jobs:
       JWT_AUDIENCE: lab-management-system-clients
       JWT_TTL_SECONDS: "3600"
       JWT_REFRESH_TTL_SECONDS: "604800"
+      # nextjs 家族键名不同源（run 49155427467 实锤第 5 层）：登录路由
+      # readLabConfig requireKey LAB_JWT_SECRET/ISSUER/TTL_SECONDS/REFRESH_TTL_SECONDS
+      # —— job 只灌了 aspnetcore/springboot 命名族 → nextjs 登录 500 空 body。
+      # SECRET 与 JWT_SIGNING_KEY 同值（「前端不可区分」= A 签 B 验同一把 key）。
+      LAB_JWT_SECRET: dev-key-32-bytes-minimum-length!
+      LAB_JWT_ISSUER: lab-management-system
+      LAB_JWT_TTL_SECONDS: "3600"
+      LAB_JWT_REFRESH_TTL_SECONDS: "604800"
       # CORS allowlist（契约值 = 两后端 .env.example；aspnetcore RequireCorsOrigins
       # fail-fast，缺失启动即崩）。
       # （REQ-2026-023 2026-10-11：LAB_AUTH_DEV_PASSWORD / Lab__Auth__DevPassword 已随
