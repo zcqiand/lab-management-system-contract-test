@@ -108,6 +108,12 @@ jobs:
             git clone --depth 1 https://x-access-token:${GITHUB_TOKEN}@github.com/zcqiand/lab-management-system-$repo.git ../lab-management-system-$repo
           done
 
+      # rules sibling（REQ-2026-044 批② 2026-12-14：nextjs gen:shared 的 orval
+      # labRules 双 entry 读 ../lab-management-system-rules/generated/openapi/openapi.yaml，
+      # 缺 rules sibling = nextjs gen 步 ENOENT 连红，CT 49148006277 实锤指纹）
+      - name: Checkout rules sibling
+        run: git clone --depth 1 https://x-access-token:${GITHUB_TOKEN}@github.com/zcqiand/lab-management-system-rules.git ../lab-management-system-rules
+
       # 各仓依赖安装（前置，避免 healthcheck 阶段再 compile）
       - name: aspnetcore restore
         working-directory: ../lab-management-system-aspnetcore
