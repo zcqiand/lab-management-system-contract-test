@@ -127,6 +127,27 @@ jobs:
         working-directory: ../lab-management-system-nextjs
         run: npm ci --registry=https://registry.npmmirror.com
 
+      # DB-First 前置（REQ-2026-044 批② 2026-12-14 补齐，react CI 同款三步）：
+      # CI postgres service 是空库，springboot ddl-auto=validate / 各后端均不
+      # auto-migrate——schema + 种子必须显式灌入，否则三后端起在空库上
+      # healthcheck 后测试面全红。schema=shared migrate-db.mjs（drizzle-kit，
+      # 强制读 PG_* 五件套），种子=shared seed-db.mjs（upsert 幂等）。
+      - name: Install shared sibling dependencies
+        working-directory: ../lab-management-system-shared
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Migrate DB
+        working-directory: ../lab-management-system-shared
+        run: node scripts/migrate-db.mjs
+        env:
+          PG_HOST: localhost
+          PG_PORT: "5432"
+          PG_USER: lab
+          PG_PASSWORD: lab
+          PG_DATABASE: lab_dev
+      - name: Seed DB
+        working-directory: ../lab-management-system-shared
+        run: node scripts/seed-db.mjs
+
       # nextjs 跑前需要从 shared OpenAPI 重新生成端点类型
       - name: nextjs gen:shared
         working-directory: ../lab-management-system-nextjs
@@ -156,9 +177,11 @@ jobs:
           # 的 Npgsql 走 Host=... 关键字形态（镜像 start-family.sh ASPNETCORE_PG_URL 与
           # aspnetcore deploy 注入；恒 ef 后无 provider key，2026-09-20 人裁）。springboot 吃 jdbc: 前缀。
           (cd ../lab-management-system-aspnetcore && nohup env \
+            SERVER_PORT=5204 \
             DATABASE_URL="Host=localhost;Port=5432;Database=lab_dev;Username=lab;Password=lab" \
             dotnet run --project src/Lab.AspNetCore.csproj > "$LOGDIR/aspnetcore.log" 2>&1) & PIDS+=($!)
           (cd ../lab-management-system-springboot && nohup env \
+            SERVER_PORT=5205 \
             DATABASE_URL="jdbc:postgresql://localhost:5432/lab_dev" DATABASE_USER=lab DATABASE_PASSWORD=lab \
             mvn -q spring-boot:run > "$LOGDIR/springboot.log" 2>&1) & PIDS+=($!)
           (cd ../lab-management-system-nextjs && nohup npm run dev > "$LOGDIR/nextjs.log" 2>&1) & PIDS+=($!)
