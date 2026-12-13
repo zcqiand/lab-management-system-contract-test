@@ -138,8 +138,12 @@ jobs:
         run: npm ci --no-audit --no-fund
         working-directory: ../saas-identity-platform-nextjs
       # service 的 POSTGRES_USER=lab 即容器 superuser——lab 用户可直接 CREATE DATABASE
+      # （uuid-ossp 必显式启用：saas drizzle 迁移 40 处 uuid_generate_v4 默认值，
+      #   本机 54321 集群已预装该扩展、CI service 空库没有——49154899476 实锤指纹）
       - name: Create saas scratch DB
-        run: PGPASSWORD=lab psql -h localhost -U lab -d lab_dev -c "CREATE DATABASE saas_ct_test"
+        run: |
+          PGPASSWORD=lab psql -h localhost -U lab -d lab_dev -c "CREATE DATABASE saas_ct_test"
+          PGPASSWORD=lab psql -h localhost -U lab -d saas_ct_test -c "CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\""
       - name: Migrate saas DB
         working-directory: ../saas-identity-platform-shared
         run: node scripts/migrate-db.mjs
