@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { probeRequest } from "../src/http.js";
-import { type Target, selectedTargets } from "../src/targets.js";
+import { m06Targets, type Target, selectedTargets } from "../src/targets.js";
 import { uniqueName } from "../src/unique.js";
 import {
   clearCleanups,
@@ -24,7 +24,7 @@ const SEED_SPECIALTY = "SP02";
 const SEED_PARAMETER = "IP-0002";
 const SEED_STANDARD = "GB 13788-2024";
 
-const targets: Target[] = selectedTargets();
+const targets: Target[] = m06Targets();
 // rules 单目标常态（calc.test.ts:49 同款）：live 阈值 ≥1
 const live = targets.length >= 1;
 // ADR-0061 / REQ-2026-044 批①（2026-12-13 人裁）：M06 全域 + M04 四码表收敛

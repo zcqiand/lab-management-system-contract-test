@@ -5,13 +5,39 @@
 // [2xx,4xx] 不含 500 所以红）。写测试一律走自建前置链：contract → receipt
 // → sample（receipts-act-history 三段式同款；categoryCode 取 report-names 真值）。
 import { probeRequest } from "./http.js";
-import { type Target } from "./targets.js";
+import { m06Targets, selectedTargets, type Target } from "./targets.js";
 import { uniqueName } from "./unique.js";
 import { registerCleanup } from "./teardown.js";
 
 /** 前置链建不出时的兜底 id（POST 吃 400/404 属契约面）。 */
 export const DEAD_RECEIPT = "00000000-0000-0000-0000-00000000dead";
 export const DEAD_SAMPLE = "00000000-0000-0000-0000-00000000dead";
+
+/**
+ * categoryCode 查值（receipts_category_fk → inspection_report_names.code）。
+ * ADR-0061 批② 后 M04 report-names 只剩 rules 服务：探测序 = 本 target →
+ * M06/M04 通道（rulesTargets/m06Targets）→ 其余 selectedTargets，首个 200 非空
+ * 即用（三后端共库，rules 给的 code 对任何后端 INSERT 都合法）。查不到返回 ""
+ * ——调用方按「链建不出走 DEAD 兜底」语义处置，不改 500 容差面。
+ */
+export async function lookupCategoryCode(primary: Target): Promise<string> {
+  const candidates: Target[] = [primary];
+  for (const t of [...m06Targets(), ...selectedTargets()]) {
+    if (!candidates.some((c) => c.name === t.name)) candidates.push(t);
+  }
+  for (const t of candidates) {
+    const rn = await probeRequest(t, {
+      method: "GET",
+      path: "/api/report-names?pageSize=1",
+    });
+    if (rn.status !== 200) continue;
+    const items =
+      (rn.body as { items?: Array<{ code?: string }> }).items ?? [];
+    const code = items[0]?.code;
+    if (code) return code;
+  }
+  return "";
+}
 
 /**
  * 自建 contract → receipt 前置链。失败返回空 receiptId（调用方走 DEAD 兜底）。
@@ -39,13 +65,8 @@ export async function createRealReceiptPair(
     return { receiptId: "", contractId: "" };
   }
   // categoryCode 取真值（receipts category FK → inspection_report_names.code）
-  const rn = await probeRequest(target, {
-    method: "GET",
-    path: "/api/report-names?pageSize=1",
-  });
-  const rnItems =
-    (rn.body as { items?: Array<{ code?: string }> }).items ?? [];
-  const categoryCode = rnItems[0]?.code;
+  // ADR-0061 批②：report-names 摘面后只剩 rules 服务，走 lookupCategoryCode 探测序。
+  const categoryCode = await lookupCategoryCode(target);
   if (!categoryCode) {
     return { receiptId: "", contractId: "" };
   }

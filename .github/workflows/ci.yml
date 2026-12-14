@@ -79,10 +79,23 @@ jobs:
       # nextjs login route requireEnv(SAAS_IDP_URL)，缺失登录 500 级联全挂。
       # REQ-2026-044 批② 2026-12-14 翻正为真 IdP（见上方 LAB_SAAS_BASE_URL 注记）。
       SAAS_IDP_URL: http://127.0.0.1:5101
+      # nextjs SSO 跳板键族（run 49155996925 实锤：sso/authorize requireEnv
+      # SAAS_UI_BASE_URL+SAAS_OAUTH_CLIENT_ID、sso/callback 加 SECRET+TENANT_ID，
+      # 缺失即 500——auth-read/auth-write 的 sso 探针面连红）。值=本地 .env.local
+      # 同源真值：clientId/secret 即种子 oauth_client lab-management；tenant 即
+      # 上方 LAB_SAAS_DEFAULT_TENANT_ID 同一 UUID。
+      SAAS_UI_BASE_URL: http://127.0.0.1:5101
+      SAAS_OAUTH_CLIENT_ID: lab-management
+      SAAS_OAUTH_CLIENT_SECRET: lab-management-secret
+      SAAS_OAUTH_SCOPE: lab.read lab.write
+      SAAS_TENANT_ID: "00000000-0000-0000-0000-000000000001"
       TRACE_MAP: "1"
       CONTRACT_TARGETS: nextjs,aspnetcore,springboot
+      # ADR-0061 批②（2026-12-14 人裁）：M06/M04 SSOT=rules——比对靶面不收 rules
+      #（rules 不服务 B3 路径），M06/M04 专测走本通道真打 rules。
+      CONTRACT_RULES_TARGET: rules
       # 2026-09-02 lab 与 saas 家族端口错开可并行（conventions §6 + contract-test-run-live.md）。
-      # 端口：nextjs=5201, aspnetcore=5204, springboot=5205（conventions §6 lab=5200 段）。
+      # 端口：nextjs=5201, aspnetcore=5204, springboot=5205, rules=5214（conventions §6 lab=5200 段）。
       # 声明序首位 = 比对基准 probes[0]（2026-09-15 Phase 2 去 msw，spec §3.3）。
 
     steps:
@@ -212,6 +225,10 @@ jobs:
         working-directory: ../lab-management-system-nextjs
         run: npm ci --registry=https://registry.npmmirror.com
 
+      - name: rules install
+        working-directory: ../lab-management-system-rules
+        run: npm ci --registry=https://registry.npmmirror.com
+
       # DB-First 前置（REQ-2026-044 批② 2026-12-14 补齐，react CI 同款三步）：
       # CI postgres service 是空库，springboot ddl-auto=validate / 各后端均不
       # auto-migrate——schema + 种子必须显式灌入，否则三后端起在空库上
@@ -238,14 +255,14 @@ jobs:
         working-directory: ../lab-management-system-nextjs
         run: npm run gen:shared
 
-      # 起 3 后端 + healthcheck + vitest（核心步骤）
-      # - 后台 nohup ... & 启 3 进程，PID 入 PIDS 数组
+      # 起 4 后端 + healthcheck + vitest（核心步骤）
+      # - 后台 nohup ... & 启 4 进程，PID 入 PIDS 数组
       # - trap cleanup EXIT 确保 step exit 时清理所有子进程 + 兜底 pkill 孙子
       # - healthcheck 串行 90s，任一 return 1 → set -e → step fail → trap 触发
-      # - npx --no vitest run 必须在所有 3 后端 healthcheck 通过后才跑
+      # - npx --no vitest run 必须在所有 4 后端 healthcheck 通过后才跑
       # 注：路径 `src/Lab.AspNetCore.csproj` 与 nextjs `gen:shared` 命令名
       # 按实际仓当前 PR 微调——子仓改动时这里同步改，不要盲目照搬。
-      - name: Run 3 backends + healthcheck + vitest
+      - name: Run 4 backends + healthcheck + vitest
         working-directory: .
         run: |
           set -e
@@ -270,6 +287,12 @@ jobs:
             DATABASE_URL="jdbc:postgresql://localhost:5432/lab_dev" DATABASE_USER=lab DATABASE_PASSWORD=lab \
             mvn -q spring-boot:run > "$LOGDIR/springboot.log" 2>&1) & PIDS+=($!)
           (cd ../lab-management-system-nextjs && nohup npm run dev > "$LOGDIR/nextjs.log" 2>&1) & PIDS+=($!)
+          # rules 第 4 后端（ADR-0061 批②）：M06/M04 专测走 CONTRACT_RULES_TARGET
+          # 通道真打 rules；tsx 无 watch 直跑 TS，DATABASE_URL 吃 postgres URI。
+          (cd ../lab-management-system-rules && nohup env \
+            SERVER_PORT=5214 \
+            DATABASE_URL="postgresql://lab:lab@localhost:5432/lab_dev" \
+            npm run dev > "$LOGDIR/rules.log" 2>&1) & PIDS+=($!)
 
           cleanup() {
             echo "::group::cleanup: killing ${#PIDS[@]} children + grandchildren"
@@ -277,6 +300,7 @@ jobs:
             pkill -f Lab.AspNetCore     2>/dev/null || true
             pkill -f spring-boot:run    2>/dev/null || true
             pkill -f next-server        2>/dev/null || true
+            pkill -f "src/server.ts"    2>/dev/null || true
             echo "::endgroup::"
           }
           trap cleanup EXIT
@@ -301,17 +325,20 @@ jobs:
           healthcheck aspnetcore http://localhost:5204/health
           healthcheck springboot http://localhost:5205/actuator/health
           healthcheck nextjs     http://localhost:5201/api/health
+          healthcheck rules      http://localhost:5214/healthz
 
           npx --no vitest run
 
-      # 上传 .runtime-logs/ 供失败时排查（3 后端的 log 各 tail 100 已能定位）
+      # 上传 .runtime-logs/ 供失败时排查（3 后端的 log 各 tail 100 已能定位）。
+      # path 必须带 /* 通配：隐藏目录 `.runtime-logs/` 目录式引用在 v4 默认
+      # glob 下不落文件（49155996925 实锤「No files were found」→ 失败无 log 可查）。
       - name: Upload backend logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: backend-logs
-          path: .runtime-logs/
-          if-no-files-found: ignore
+          path: .runtime-logs/*
+          if-no-files-found: error
 
       # L3 typecheck（独立 step，避免 vitest 失败的 stderr 干扰）
       - name: L3 typecheck

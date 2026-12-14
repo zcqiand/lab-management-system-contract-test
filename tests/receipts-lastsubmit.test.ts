@@ -8,6 +8,7 @@
 // 不传 flowStatus 必须命中该单。msw/nextjs 驱动侧既有该语义（SSOT 本体），同跑不豁免。
 import { afterAll, describe, expect, it } from "vitest";
 
+import { lookupCategoryCode } from "../src/chains.js";
 import { probeRequest } from "../src/http.js";
 import { type Target, selectedTargets } from "../src/targets.js";
 import { uniqueName } from "../src/unique.js";
@@ -51,13 +52,9 @@ describe.skipIf(!live)(
         ).toBeTruthy();
 
         // 2. categoryCode 取真值（receipts_category_fk → inspection_report_names.code）
-        const rn = await probeRequest(target, {
-          method: "GET",
-          path: "/api/report-names?pageSize=1",
-        });
-        const rnItems =
-          (rn.body as { items?: Array<{ code?: string }> }).items ?? [];
-        const categoryCode = rnItems[0]?.code;
+        // ADR-0061 批②：report-names 摘面后只剩 rules 服务——lookupCategoryCode
+        // 探测序（receipts-act-history 同款）。
+        const categoryCode = await lookupCategoryCode(target);
         expect(
           categoryCode,
           `${target.name} report-names 无可用类别`,

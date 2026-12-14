@@ -17,19 +17,17 @@ import {
 } from "../src/compare.js";
 import { expectAllGone, probeAll } from "../src/http.js";
 import { withLiveExecSuite } from "../src/live-floor.js";
-import { type Target, selectedTargets } from "../src/targets.js";
+import { m06Targets, type Target, selectedTargets } from "../src/targets.js";
 
 const PATH_BRANDS = "/api/catalog/brands";
 const PATH_MODELS = "/api/catalog/models";
 const PATH_SPECS = "/api/catalog/specs";
 const PATH_GRADES = "/api/catalog/grades";
 
-const targets: Target[] = selectedTargets().filter((t) =>
-  // 终审修3（2026-11-24）：nextjs 迁移域 30 路由物理删除（直连批 T6——浏览器
-  // 直连 rules 5214），nextjs 不再是本域活目标（打必 404 假红）——target 收窄
-  // 到 rules canonical（calc.test.ts 单目标先例）；live 阈值随单目标降 >=1。
-  t.name === "rules",
-);
+const targets: Target[] = m06Targets();
+// ADR-0061 批②：M06/M04 SSOT=rules——靶面=CONTRACT_TARGETS 直选 rules
+// ∪ CONTRACT_RULES_TARGET 通道（B3 比对靶面不收 rules，M06/M04 专测走通道）。
+
 const live = targets.length >= 1;
 
 function assertPageList(probes: Probe[], label: string) {

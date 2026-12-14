@@ -49,3 +49,40 @@ export function selectedTargets(raw = process.env.CONTRACT_TARGETS): Target[] {
   }
   return names.map((n) => TARGETS[n]);
 }
+
+/**
+ * M06/M04 域靶面（ADR-0061 批②：码表/检测能力 SSOT=rules，传统后端已摘面）。
+ * = CONTRACT_TARGETS 里的 rules ∪ CONTRACT_RULES_TARGET 声明通道（去重）。
+ *
+ * 为什么单独一条通道：B3 四方比对（contracts/receipts/...）的靶面不能收 rules
+ * （rules 不服务 B3 路径，收进来比对必红），而 M06/M04 写面又必须真打 rules
+ * 才有 live 覆盖。CI 用 CONTRACT_RULES_TARGET=rules 专供本通道，比对靶面不动。
+ * 设置了但名字不认识 → 抛错，不静默忽略（fail-fast 同 selectedTargets）。
+ */
+export function rulesTargets(raw = process.env.CONTRACT_RULES_TARGET): Target[] {
+  if (!raw || raw.trim() === "") return [];
+  const names = raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const unknown = names.filter((n) => !(n in TARGETS));
+  if (unknown.length > 0) {
+    throw new TargetError(
+      `CONTRACT_RULES_TARGET 里有不认识的目标: ${unknown.join(", ")}。` +
+        `可选: ${Object.keys(TARGETS).join(", ")}`,
+    );
+  }
+  return names.map((n) => TARGETS[n]);
+}
+
+/**
+ * M06/M04 测试文件统一入口：CONTRACT_TARGETS 过滤 rules + CONTRACT_RULES_TARGET
+ * 通道合并（按名字去重，直选在前）。
+ */
+export function m06Targets(all: Target[] = selectedTargets()): Target[] {
+  const direct = all.filter((t) => t.name === "rules");
+  const extra = rulesTargets().filter(
+    (t) => !direct.some((d) => d.name === t.name),
+  );
+  return [...direct, ...extra];
+}

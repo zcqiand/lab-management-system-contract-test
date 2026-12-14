@@ -166,6 +166,10 @@ describe.skipIf(!live)(
         "reportOutputByStatus",
         "qualifiedRateByMaterial",
         "funnelByStage",
+        // M05.F01.I05 见证取样跟踪是 B 通道契约外加字段（nextjs route.ts:16 自注
+        // 「契约外加字段，shared 批后转正」），springboot 未承接——跨端比对不比它。
+        // shared 契约转正后此行摘除并给 springboot 补面。
+        "witnessStats",
       ];
       const divergences = compareBodies(probes, targets, drop);
       expect(divergences, `\n${formatDivergences(divergences)}\n`).toEqual([]);

@@ -30,7 +30,7 @@ import {
 import { withLiveExecSuite } from "../src/live-floor.js";
 import { registerCleanup, runCleanups } from "../src/teardown.js";
 import { uniqueName } from "../src/unique.js";
-import { type Target, selectedTargets } from "../src/targets.js";
+import { m06Targets, type Target, selectedTargets } from "../src/targets.js";
 
 const PATH_EVAL = "/api/calc/evaluate";
 // UUID sentinel：normalize 把 UUID 段归一为 `{*}`，与 SSOT /calc/records/{recordId} 对齐
@@ -47,10 +47,10 @@ const NEG_CONTEXTS = [
   { "IP-0621": -20, "IP-0622": 5, "IP-0623": 5 }, // 合成 -10（旗标行负值）
 ];
 
-const targets: Target[] = selectedTargets().filter((t) =>
-  // R2（REQ-2026-043）：calc 归 rules canonical；nextjs 无 calc 路由
-  ["rules"].includes(t.name),
-);
+const targets: Target[] = m06Targets();
+// ADR-0061 批②：M06/M04 SSOT=rules——靶面=CONTRACT_TARGETS 直选 rules
+// ∪ CONTRACT_RULES_TARGET 通道（B3 比对靶面不收 rules，M06/M04 专测走通道）。
+
 const live = targets.length >= 1;
 
 describe.skipIf(!live)(

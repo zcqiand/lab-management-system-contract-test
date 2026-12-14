@@ -22,7 +22,7 @@
 // junction 端点（POST/DELETE link）：真后端都是基于「是否已存在」返回 200/204，
 // 不持久化 probe 状态；upsert 模式自然幂等，不需特别清理。
 import { login, probeRequest } from "./http.js";
-import { selectedTargets, type Target } from "./targets.js";
+import { m06Targets, selectedTargets, type Target } from "./targets.js";
 
 // 探针 prefix：所有写测试 body 用 uniqueName("ct-...") 生成 code/name 等字段。
 // （也兼容旧 prefix 残留 —— 2026-09-02 之前几轮跑未清理的 ct-row- 之类也走同条清理。）
@@ -186,8 +186,10 @@ async function cleanupResource(
  * unit 模式（无 CONTRACT_TARGETS）由 tests/globalSetup.ts early-return。
  */
 export async function cleanupAllProbeRows(): Promise<void> {
+  // ADR-0061 批②：M06/M04 摘面后写清理也要打 rules 通道（三后端共库，探针行
+  // 可经 rules 写入；cleanupResource 对 404/非 200 静默跳过，重复无害）。
   const targets = selectedTargets();
-  for (const t of targets) {
+  for (const t of [...targets, ...m06Targets(targets)]) {
     for (const spec of RESOURCE_SPECS) {
       try {
         await cleanupResource(t, spec);

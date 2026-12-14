@@ -13,6 +13,7 @@
 //   2. act body operator 缺失 / 空串两形态 → 400（三后端一致；nextjs SSOT 本来就 400）。
 import { afterAll, describe, expect, it } from "vitest";
 
+import { lookupCategoryCode } from "../src/chains.js";
 import { probeRequest } from "../src/http.js";
 import { type Target, selectedTargets } from "../src/targets.js";
 import { uniqueName } from "../src/unique.js";
@@ -26,7 +27,6 @@ const PATH_ACT_RECEIVING = "/api/receipts/receiving/act";
 const PATH_ACT_ASSIGNING = "/api/receipts/assigning/act";
 const PATH_CONTRACTS = "/api/contracts";
 const PATH_RECEIPTS = "/api/receipts";
-const PATH_REPORT_NAMES = "/api/report-names?pageSize=1";
 
 interface HistoryEntry {
   action?: string;
@@ -66,13 +66,10 @@ describe.skipIf(!live)(
         ).toBeTruthy();
 
         // 2. categoryCode 取真值（receipts_category_fk → inspection_report_names.code）
-        const rn = await probeRequest(target, {
-          method: "GET",
-          path: PATH_REPORT_NAMES,
-        });
-        const rnItems =
-          (rn.body as { items?: Array<{ code?: string }> }).items ?? [];
-        const categoryCode = rnItems[0]?.code;
+        // ADR-0061 批②：report-names 摘面后只剩 rules 服务——走 lookupCategoryCode
+        // 探测序（本 target → M06/M04 通道 → 其余 selectedTargets），springboot/nextjs
+        // 自身 404 不再卡链。
+        const categoryCode = await lookupCategoryCode(target);
         expect(
           categoryCode,
           `${target.name} report-names 无可用类别`,

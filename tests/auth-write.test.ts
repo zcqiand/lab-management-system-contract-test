@@ -394,7 +394,11 @@ describe.skipIf(!live)(
 // garbage 401 只看守卫不看数据面）。
 const TENANT_GUARD_PROBE_PATH: Record<string, string> = {
   rules: "/api/inspection/standards",
-  nextjs: "/api/inspection/specialties",
+  // nextjs 探针 2026-12-14 换 B3 自有域：/api/inspection/* 随 ADR-0061 批②
+  // 已不在 nextjs（2026-11-24 迁移域 30 路由物理删除 + 批② 摘面收尾），
+  // 旧路径 404 会让三档断言全假红。/api/contracts 是 nextjs requireTenant
+  // 守卫的 GET list（route.ts:35），语义同形。
+  nextjs: "/api/contracts",
 };
 
 describe.skipIf(!live)(

@@ -16,7 +16,7 @@ import {
 } from "../src/compare.js";
 import { expectAllGone, probeAll } from "../src/http.js";
 import { withLiveExecSuite } from "../src/live-floor.js";
-import { type Target, selectedTargets } from "../src/targets.js";
+import { m06Targets, type Target, selectedTargets } from "../src/targets.js";
 
 const PATH_SPECIALTIES = "/api/inspection/specialties";
 const PATH_OBJECTS = "/api/inspection/objects";
@@ -27,7 +27,7 @@ const PATH_LINK_OBJECT_PARAMETER = "/api/inspection/links/object-parameter";
 const PATH_LINK_OBJECT_STANDARD = "/api/inspection/links/object-standard";
 const PATH_LINK_STANDARD_PARAMETER = "/api/inspection/links/standard-parameter";
 
-const targets: Target[] = selectedTargets();
+const targets: Target[] = m06Targets();
 // rules 单目标常态（calc.test.ts:49 同款）：live 阈值 ≥1
 const live = targets.length >= 1;
 // ADR-0061 / REQ-2026-044 批①（2026-12-13 人裁）：M06 全域 + M04 四码表收敛
