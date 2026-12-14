@@ -339,6 +339,10 @@ jobs:
           name: backend-logs
           path: .runtime-logs/*
           if-no-files-found: error
+          # 隐藏目录 `.runtime-logs/` 在 v4 默认 include-hidden-files: false 下
+          # 连目录内文件都不收（run 49187646932 实锤「No files were found」→
+          # 失败无 log 可查）——显式开启。
+          include-hidden-files: true
 
       # L3 typecheck（独立 step，避免 vitest 失败的 stderr 干扰）
       - name: L3 typecheck
