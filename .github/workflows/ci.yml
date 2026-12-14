@@ -38,7 +38,11 @@ jobs:
           --health-retries 10
 
     env:
-      DATABASE_URL: postgresql://lab:lab@localhost:5432/lab_dev?schema=public
+      # 禁带 ?schema=public：postgres.js 把 URL 未知 query param 当启动参数发给
+      # PG → 42704「unrecognized configuration parameter schema」FATAL，B 通道
+      # 全路由 500 空 body（run 49188431444 nextjs.log 实锤；本地 repro
+      # with-schema=ERR/no-schema=OK）。drizzle-kit 的 URL 约定不能进运行时 URI。
+      DATABASE_URL: postgresql://lab:lab@localhost:5432/lab_dev
       # JWT 全家共享（ADR-0019 各后端缺 key 即 fail-fast；且「前端不可区分」要求
       # A 后端签的 token B 后端能验 —— 三方必须同一把 key，job 级统一注入）。
       # JWT_TTL_SECONDS / JWT_REFRESH_TTL_SECONDS 缺失时 aspnetcore/springboot
@@ -275,7 +279,7 @@ jobs:
           PIDS=()
 
           # DATABASE_URL 三方言按后端注入：上方 job 级 postgresql:// URI 只服务 nextjs
-          # （postgres.js 只吃 URI；?schema=public 是 Npgsql 不认的关键字）。aspnetcore
+          # （postgres.js 只吃 URI；不得带 ?schema= 之类未知 param，见 env 块注）。aspnetcore
           # 的 Npgsql 走 Host=... 关键字形态（镜像 start-family.sh ASPNETCORE_PG_URL 与
           # aspnetcore deploy 注入；恒 ef 后无 provider key，2026-09-20 人裁）。springboot 吃 jdbc: 前缀。
           (cd ../lab-management-system-aspnetcore && nohup env \
