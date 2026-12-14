@@ -352,10 +352,11 @@ jobs:
       - name: L3 typecheck
         run: npx --no tsc --noEmit
 
-      # L5 alignment + 全 gate
-      # suite 根目录跑 gate.py，自动定位合同仓
-      - name: L5 alignment + gate
-        working-directory: ..
-        run: |
-          python scripts/checks/_alignment.py -p lab-management-system-contract-test
-          python scripts/gate.py -p lab-management-system-contract-test
+      # （2026-12-14 REQ-2026-044 批③）原「L5 alignment + gate」步撤除——待人批候选。
+      # suite gate（scripts/checks/_alignment.py / scripts/gate.py）物理上住 private
+      # suite 仓 zcqiand/xr-code-suite，CI 克隆无该仓（GITHUB_TOKEN 跨 private 仓不可
+      # 读、本仓无 PAT secret），本步自 CI 首航起 44/44 永远 exit 2「No such file or
+      # directory」——是不可达步，不是被放宽的门；对齐门由 suite 侧 workloop
+      # `python scripts/gate.py -p lab-management-system-contract-test` 继续执行。
+      # 恢复路径：本仓配 SUITE_TOKEN（cross-repo read PAT）+ 克隆 suite 重建 output/
+      # 布局（CT 克隆与各 sibling 一并挪进 suite/output/）后再挂回。
