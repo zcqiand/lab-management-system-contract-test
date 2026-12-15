@@ -100,7 +100,7 @@ jobs:
       CONTRACT_RULES_TARGET: rules
       # 2026-09-02 lab 与 saas 家族端口错开可并行（conventions §6 + contract-test-run-live.md）。
       # 端口：nextjs=5201, aspnetcore=5204, springboot=5205, rules=5214（conventions §6 lab=5200 段）。
-      # 声明序首位 = 比对基准 probes[0]（2026-09-15 Phase 2 去 msw，spec §3.3）。
+      # 比对基准 = 按名钉死 nextjs（REQ-2026-046 oracle，与声明序无关；缺基准 fail-fast）。
 
     steps:
       - uses: actions/checkout@v4
