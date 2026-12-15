@@ -2,7 +2,8 @@
 //
 // 不做 snapshot 逐字节比对：UUID / 时间戳 / token 天生不同，那个目标不可达（ADR-0015）。
 // 判定标准是「前端不可区分」：前端会因为什么走进不同分支，就比什么。
-// 2026-09-15 Phase 2 去 msw：oracle 语义回归 shared OpenAPI 契约（spec §3.3），比对基准 = probes[0]。
+// 2026-09-15 Phase 2 去 msw：oracle 语义回归 shared OpenAPI 契约（spec §3.3）。
+// 2026-12-15（REQ-2026-046）：比对基准钉死 nextjs——oracle 按名选择，不再随声明序漂移。
 
 import {
   normalize,
@@ -10,7 +11,7 @@ import {
   assertTimestampShape,
   type TimestampShapeError,
 } from "./normalize.js";
-import type { Target } from "./targets.js";
+import { BASELINE_TARGET, type Target } from "./targets.js";
 
 export interface Probe {
   readonly target: string;
@@ -24,10 +25,10 @@ export interface Divergence {
   readonly detail: string;
 }
 
-/** M96.F02.I01 —— 前端的 catch 分支由状态码决定，状态码必须全等。 */
+/** M96.F02.I01 —— 前端的 catch 分支由状态码决定，状态码必须全等。比对基准钉死 nextjs。 */
 export function compareStatuses(probes: readonly Probe[]): Divergence[] {
+  const oracle = pickBaseline(probes);
   if (probes.length < 2) return [];
-  const oracle = probes[0];
   return probes
     .filter((p) => p.target !== oracle.target && p.status !== oracle.status)
     .map((p) => ({
@@ -39,7 +40,7 @@ export function compareStatuses(probes: readonly Probe[]): Divergence[] {
 
 /**
  * M96.F02.I02 —— 前端渲染由字段名/类型/必填决定，normalize 后必须全等。
- * 比对基准恒为 probes[0]（2026-09-15 Phase 2：msw oracle 移除后基准收敛到声明序首位）。
+ * 比对基准钉死 nextjs（2026-12-15 人裁：oracle 按名选择，缺失即抛错）。
  * `targets` 参数保留只为调用点兼容（Phase 2 起不再参与剔除决策）。
  */
 export function compareBodies(
@@ -48,9 +49,9 @@ export function compareBodies(
   extraDrop: readonly string[] = [],
 ): Divergence[] {
   void targets;
+  const oracle = pickBaseline(probes);
   if (probes.length < 2) return [];
   const drop = [...extraDrop];
-  const oracle = probes[0];
   const want = stable(oracle.body, { drop });
 
   const divergences: Divergence[] = probes
@@ -79,6 +80,21 @@ export function compareBodies(
     }
   }
   return divergences;
+}
+
+/**
+ * 比对基准按名选 nextjs（BASELINE_TARGET），缺失即抛错——
+ * throw 优先于 length<2 早退（2026-12-15 人裁，REQ-2026-046）。
+ */
+function pickBaseline(probes: readonly Probe[]): Probe {
+  const oracle = probes.find((p) => p.target === BASELINE_TARGET);
+  if (!oracle) {
+    throw new Error(
+      `基准 nextjs 缺失（probes: ${probes.map((p) => p.target).join(", ") || "(空)"})` +
+        `——比对基准已钉死 nextjs（2026-12-15 人裁）`,
+    );
+  }
+  return oracle;
 }
 
 /** 只报第一处差异 —— 一次修一个，比甩 200 行 diff 有用。 */

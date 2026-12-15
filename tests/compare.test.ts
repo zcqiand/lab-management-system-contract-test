@@ -1,6 +1,7 @@
 // M96.F02 三方比对逻辑的单元覆盖 + M96.F03 目标声明。不需要后端在跑。
-// 2026-09-15 Phase 2 去 msw：比对基准 = probes[0]（声明序首位）。
-import { describe, expect, it } from "vitest";
+// 2026-09-15 Phase 2 去 msw：oracle 语义回归 shared OpenAPI 契约（spec §3.3）。
+// 2026-12-15（REQ-2026-046）：比对基准钉死 nextjs——oracle 按名选择，不再随声明序漂移。
+import { describe, expect, it, vi } from "vitest";
 
 import {
   type Probe,
@@ -61,7 +62,10 @@ describe("M96.F02.I02 normalize 后 body 全等", () => {
   });
 
   it("ID 参与比对 —— 三后端共库，UUID 本来就该相等", () => {
+    // 2026-12-15（REQ-2026-046）：基准钉死 nextjs——probe 集补 nextjs 基准位，
+    // 断言不变（springboot id 与基准分叉 → 1 divergence）。
     const probes = [
+      probe("nextjs", 200, [{ id: "aaa", status: "active" }]),
       probe("aspnetcore", 200, [{ id: "aaa", status: "active" }]),
       probe("springboot", 200, [{ id: "bbb", status: "active" }]),
     ];
@@ -69,7 +73,7 @@ describe("M96.F02.I02 normalize 后 body 全等", () => {
   });
 });
 
-describe("M96.F02 比对基准恒为 probes[0]（Phase 2 去 msw）", () => {
+describe("M96.F02 比对基准钉死 nextjs（2026-12-15 人裁，REQ-2026-046）", () => {
   it("三个 probe 全等 → 零 diff", () => {
     const body = [{ id: "u1", status: "active" }];
     const probes = [
@@ -80,7 +84,7 @@ describe("M96.F02 比对基准恒为 probes[0]（Phase 2 去 msw）", () => {
     expect(compareAll(probes, REAL)).toEqual([]);
   });
 
-  it("基准是 probes[0]：首元素分叉时，分歧点在其余两后端身上，不点基准自己", () => {
+  it("基准是 nextjs：nextjs 在首位且分叉时，分歧点在其余两后端身上，不点基准自己", () => {
     const ok = { status: "active" };
     const odd = { status: "suspended" };
     const probes = [
@@ -93,6 +97,34 @@ describe("M96.F02 比对基准恒为 probes[0]（Phase 2 去 msw）", () => {
     expect(targets).toContain("aspnetcore");
     expect(targets).toContain("springboot");
     expect(targets).not.toContain("nextjs");
+  });
+
+  it("oracle 钉死 nextjs：nextjs 不在声明序首位时基准不变", () => {
+    const probes = [
+      probe("self", 500, [{ status: "suspended" }]),
+      probe("nextjs", 200, [{ status: "active" }]),
+    ];
+    // compareStatuses：报 self vs nextjs（500 ≠ 200），不把 nextjs 当被比对象。
+    const statusOut = compareStatuses(probes);
+    expect(statusOut).toHaveLength(1);
+    expect(statusOut[0].target).toBe("self");
+    expect(statusOut[0].detail).toContain("nextjs 的 200");
+    // compareBodies：同基准，body 不同报 self。
+    const bodyOut = compareBodies(probes, REAL);
+    expect(bodyOut).toHaveLength(1);
+    expect(bodyOut[0].target).toBe("self");
+    expect(bodyOut[0].detail).toContain("分叉");
+  });
+
+  it("probes 缺 nextjs → 抛错且消息含「基准 nextjs 缺失」（throw 优先于 length<2 早退）", () => {
+    const selfProbe = probe("self", 200, []);
+    expect(() => compareStatuses([selfProbe])).toThrow(/基准 nextjs 缺失/);
+    expect(() => compareBodies([selfProbe], REAL)).toThrow(/基准 nextjs 缺失/);
+  });
+
+  it("单 probe 且是 nextjs → 基准在，早退仍返回空（既有语义不变）", () => {
+    expect(compareStatuses([probe("nextjs", 200, [])])).toEqual([]);
+    expect(compareBodies([probe("nextjs", 200, [])], REAL)).toEqual([]);
   });
 });
 
@@ -132,6 +164,15 @@ describe("M96.F03.I02 声明即必须可达", () => {
   it("声明了不认识的名字 → 抛错，不静默忽略", () => {
     // msw 自 Phase 2 起不再是合法目标 —— 用它当「不认识的名字」的反回归哨兵。
     expect(() => selectedTargets("msw,typo")).toThrow(TargetError);
+  });
+
+  it("声明缺基准 nextjs → 抛错（比对基准已钉死 nextjs，2026-12-15 人裁）", () => {
+    vi.stubEnv("CONTRACT_TARGETS", "aspnetcore,springboot");
+    try {
+      expect(() => selectedTargets()).toThrow(/基准 nextjs 缺失/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 
