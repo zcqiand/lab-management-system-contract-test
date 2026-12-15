@@ -30,6 +30,10 @@ export const TARGETS: Readonly<Record<string, Target>> = {
   // families/lab.md 值表）——独立 Java 渲染服务，无家族登录端点（resource server
   // 形状，token 走 src/print-token.ts HS256 fixture，LAB_JWT_* env 注入）。
   print: { name: "print", baseUrl: "http://localhost:5215" },
+  // ktor 后端（REQ-2026-046 baseline CI 前置批注册；X09 扩展槽，families/lab.md 值表）
+  kotlin: { name: "kotlin", baseUrl: "http://localhost:5209" },
+  // laravel 后端（REQ-2026-046 baseline CI 前置批注册；X10 扩展槽，families/lab.md 值表）
+  laravel: { name: "laravel", baseUrl: "http://localhost:5210" },
 };
 
 export class TargetError extends Error {}

@@ -129,12 +129,14 @@ describe("M96.F02 比对基准钉死 nextjs（2026-12-15 人裁，REQ-2026-046�
 });
 
 describe("M96.F03.I01 目标端口声明", () => {
-  it("九个目标端口与 conventions §6 一致（lab=5200 段，2026-09-02 端口分段；X06=rails 5206；X07=fastapi 5207，REQ-2026-007；X13=go 5211，REQ-2026-004；X17=django 5213，REQ-2026-035；X18=rules 5214，REQ-2026-043；X19=print 5215，2026-12-01 print 立项批次）", () => {
+  it("十一个目标端口与 conventions §6 一致（lab=5200 段，2026-09-02 端口分段；X06=rails 5206；X07=fastapi 5207，REQ-2026-007；X13=go 5211，REQ-2026-004；X17=django 5213，REQ-2026-035；X18=rules 5214，REQ-2026-043；X19=print 5215，2026-12-01 print 立项批次；X09=kotlin 5209；X10=laravel 5210，REQ-2026-046）", () => {
     expect(Object.keys(TARGETS).sort()).toEqual([
       "aspnetcore",
       "django",
       "fastapi",
       "go",
+      "kotlin",
+      "laravel",
       "nextjs",
       "print",
       "rails",
@@ -150,6 +152,8 @@ describe("M96.F03.I01 目标端口声明", () => {
     expect(TARGETS.django.baseUrl).toContain(":5213");
     expect(TARGETS.rules.baseUrl).toContain(":5214");
     expect(TARGETS.print.baseUrl).toContain(":5215");
+    expect(TARGETS.kotlin.baseUrl).toContain(":5209");
+    expect(TARGETS.laravel.baseUrl).toContain(":5210");
   });
 });
 
@@ -164,6 +168,28 @@ describe("M96.F03.I02 声明即必须可达", () => {
   it("声明了不认识的名字 → 抛错，不静默忽略", () => {
     // msw 自 Phase 2 起不再是合法目标 —— 用它当「不认识的名字」的反回归哨兵。
     expect(() => selectedTargets("msw,typo")).toThrow(TargetError);
+  });
+
+  it("kotlin 注册后 selectedTargets 可解析（REQ-2026-046）", () => {
+    vi.stubEnv("CONTRACT_TARGETS", "nextjs,kotlin");
+    try {
+      const out = selectedTargets();
+      expect(out.map((t) => t.name)).toEqual(["nextjs", "kotlin"]);
+      expect(out[1].baseUrl).toBe("http://localhost:5209");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("laravel 注册后 selectedTargets 可解析（REQ-2026-046）", () => {
+    vi.stubEnv("CONTRACT_TARGETS", "nextjs,laravel");
+    try {
+      const out = selectedTargets();
+      expect(out.map((t) => t.name)).toEqual(["nextjs", "laravel"]);
+      expect(out[1].baseUrl).toBe("http://localhost:5210");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("声明缺基准 nextjs → 抛错（比对基准已钉死 nextjs，2026-12-15 人裁）", () => {
