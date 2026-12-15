@@ -20,7 +20,7 @@ conventions §6 lab=5200 段，2026-09-02 起与 saas 家族端口错开可并�
   换 token/菜单快照，saas 不可达时降级空快照（契约等价）；测试不得假设 noop 假 token 语义
 - **normalize 剔除清单是契约**：增删走 ADR。lab 响应 token 字段名是 `token`（非 accessToken）
 - **ID 默认保留直比**：3 真后端共用 lab_dev PG，ID 参与比对且应当相等；Phase 2 起 msw/`ID_KEYS` 剔除路径已删除（spec §3.3）
-- **比对基准恒为 probes[0]**：`CONTRACT_TARGETS` 声明序首位是基准（2026-09-15 Phase 2 去 msw，spec §3.3）
+- **比对基准钉死 nextjs**：oracle 按名选 `BASELINE_TARGET` 的 probe，不再随 `CONTRACT_TARGETS` 声明序漂移；声明缺 nextjs → 抛错（2026-12-15 人裁，REQ-2026-046）
 - **声明即必须可达**：`CONTRACT_TARGETS` 列了却连不上 = 红，不是 skip
 - **写操作用唯一化前缀 + teardown**：共库写比对会撞唯一约束、不可重跑
 - **100% 覆盖 shared SSOT**：端点清单 = `../lab-management-system-shared/tsp/routes/*.tsp` 全集，

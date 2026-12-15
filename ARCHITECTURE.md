@@ -69,7 +69,7 @@ graph LR
 | 目标声明 | CONTRACT_TARGETS 解析；端口显式字面量；未知目标名抛 `TargetError`；「声明了就必须可达」 | `src/targets.ts` |
 | HTTP 探针层 | login（token 按 target 缓存，401 force 重登自愈）、`probeGet`/`probeRequest`/`probeAllRequest`、GET 单发超时重试（POST/PATCH 绝不重试）、DELETE 带 body、axios 120s budget + `maxRedirects: 0` | `src/http.ts` |
 | normalize 契约（M96.F01） | 日期归一到 UTC ISO、key/数组排序、null≡缺失、剔 ALWAYS_VOLATILE（token/refreshToken/jti）与 TIMESTAMP_KEYS 值；ID 保留直比（3 后端共库）；`assertTimestampShape` 独立验格式 + 年份 ∈ [1970,2100]；测试随机 tag 抹平 | `src/normalize.ts` |
-| 三方比对（M96.F02） | `compareStatuses` + `compareBodies`，比对基准恒为 `probes[0]`（声明序首位）；只报第一处差异 | `src/compare.ts` |
+| 三方比对（M96.F02） | `compareStatuses` + `compareBodies`，比对基准按名钉死 `nextjs`（`BASELINE_TARGET`，不再随声明序漂移，2026-12-15 人裁 REQ-2026-046）；只报第一处差异 | `src/compare.ts` |
 | 探活原语 | `probeOnce`/`probeWithRetry`：N 次尝试 + 退避 1s/2s + 单针 10s 封顶，全部失败才判死，逐次留痕（池项 5.12） | `src/probe.ts` |
 | 冷启动预热 | globalSetup 前置：health 轮询 + 真登录 + `/api/auth/me`；单目标 90s/合计 180s 预算；失败只警告不染色 | `src/prewarm.ts`、`tests/globalSetup.ts` |
 | 共库卫生 | `cleanupAllProbeRows`（走 HTTP DELETE 清 `ct-`/`probe-` 前缀探针行，容差 200/204/404）、`uniqueName`（唯一化前缀 cap 80）、`registerCleanup`/`runCleanups`（teardown） | `src/cleanup-pg.ts`、`src/unique.ts`、`src/teardown.ts` |
@@ -103,7 +103,7 @@ sequenceDiagram
         H->>B: 带探针（Bearer；GET 超时重试一次；401 force 重登自愈）
         B-->>H: (status, body)
     end
-    H->>C: Probe[]（基准 = probes[0]）
+    H->>C: Probe[]（基准按名钉死 nextjs）
     C->>C: compareStatuses + stable(normalize(body)) 全等 + assertTimestampShape
     C-->>T: Divergence[]（只报第一处差异）
     T->>T: registerCleanup 注册 teardown，afterAll 清当次行
