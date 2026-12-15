@@ -1,16 +1,16 @@
-// M96.F02 — /api/param-interfaces 列表 + 详情 + links 四方比对（Phase 1: GET 读端点）。
+// M06.F08 — /api/param-interfaces 列表 + 详情 + links（Phase 1: GET 读端点，rules 单目标）。
 //
 // SSOT: param-interfaces.tsp M06.F08 参数界面 CRUD + link/unlink。
 // 本文件覆盖：GET list + GET {code} + GET links。
 // POST/PUT/DELETE/link/unlink 是 Phase 2。
+//
+// REQ-2026-046 fix 轮（2026-12-15 人裁裁定 b）：原「normalize 后骨架全等」「404 envelope
+// shape 全等」「status 全等」四方比对断言摘除——本域 probe 集在一切真实配置下都是 rules
+// 单目标，比对是 length<2 静默空转（假绿，CT-i63 同款）；oracle 钉死 nextjs 后无 M06/M04
+// 比对面，守卫 tests/m06-no-compare.guard.test.ts 钉住禁回填。
 import { beforeAll, describe, expect, it } from "vitest";
 
-import {
-  compareAll,
-  compareBodies,
-  formatDivergences,
-  type Probe,
-} from "../src/compare.js";
+import { type Probe } from "../src/compare.js";
 import { expectAllGone, probeAll } from "../src/http.js";
 import { withLiveExecSuite } from "../src/live-floor.js";
 import { m06Targets, type Target, selectedTargets } from "../src/targets.js";
@@ -58,13 +58,6 @@ describe.skipIf(!live)(
         );
       }
     });
-
-    it("normalize 后骨架全等（items/total/pageSize 数据派生漂移，drop）", () => {
-      // pageSize 缺省 wrapDict=total，aspnetcore memory 空仓 ≠ PG → drop。
-      const drop = ["items", "total", "pageSize"];
-      const divergences = compareBodies(probes, targets, drop);
-      expect(divergences, `\n${formatDivergences(divergences)}\n`).toEqual([]);
-    });
   },
 );
 
@@ -83,29 +76,6 @@ describe.skipIf(!live)(
       for (const p of probes) {
         expect(p.status, `${p.target} 期望 404 实得 ${p.status}`).toBe(404);
       }
-    });
-
-    it("404 envelope shape 全等", () => {
-      const drop = [
-        "code",
-        "message",
-        "error",
-        "error_description",
-        "details",
-        "path",
-        "timestamp",
-        "traceId",
-      ];
-      const divergences = compareBodies(probes, targets, drop);
-      expect(divergences, `\n${formatDivergences(divergences)}\n`).toEqual([]);
-    });
-
-    it("status 全等", () => {
-      const divergences = compareAll(probes, targets);
-      expect(
-        divergences.filter((d) => d.kind === "status"),
-        `\n${formatDivergences(divergences)}\n`,
-      ).toEqual([]);
     });
   },
 );
@@ -139,12 +109,6 @@ describe.skipIf(!live)(
           true,
         );
       }
-    });
-
-    it("normalize 后骨架全等（links 短信封 pageSize 数据派生，drop）", () => {
-      const drop = ["items", "total", "pageSize"];
-      const divergences = compareBodies(probes, targets, drop);
-      expect(divergences, `\n${formatDivergences(divergences)}\n`).toEqual([]);
     });
   },
 );

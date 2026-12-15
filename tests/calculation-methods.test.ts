@@ -1,16 +1,15 @@
-// M96.F02 — /api/calculation-methods 列表 + 详情 四方比对（Phase 1: 读端点）。
+// M06.F05 — /api/calculation-methods 列表 + 详情（Phase 1: 读端点，rules 单目标）。
 //
 // SSOT: calculation-methods.tsp M06.F05 计算方法（复合主键 object + parameter）。
 // 本文件只覆盖 GET list + GET {object}/{parameter}；POST/PUT/DELETE 是 Phase 2。
-// 详情走 DEAD_CODE 双段路径 —— 验证 404 envelope shape 全等。
+// 详情走 DEAD_CODE 双段路径 —— 验证 404 envelope shape。
+// REQ-2026-046 fix 轮（2026-12-15 人裁裁定 b）：原四方比对断言摘除——本域 probe 集
+// 在一切真实配置下都是 rules 单目标，比对是 length<2 静默空转（假绿，CT-i63 同款）；
+// oracle 钉死 nextjs 后无 M06/M04 比对面，守卫测试 tests/m06-no-compare.guard.test.ts
+// 钉住禁回填。
 import { beforeAll, describe, expect, it } from "vitest";
 
-import {
-  compareAll,
-  compareBodies,
-  formatDivergences,
-  type Probe,
-} from "../src/compare.js";
+import { type Probe } from "../src/compare.js";
 import { expectAllGone, probeAll } from "../src/http.js";
 import { withLiveExecSuite } from "../src/live-floor.js";
 import { m06Targets, type Target, selectedTargets } from "../src/targets.js";
@@ -54,13 +53,9 @@ describe.skipIf(!live)(
       }
     });
 
-    it("normalize 后骨架全等（数组内 items 计数漂移，drop）", () => {
-      const divergences = compareBodies(probes, targets, []);
-      expect(
-        divergences.filter((d) => d.kind === "status"),
-        `\n${formatDivergences(divergences)}\n`,
-      ).toEqual([]);
-    });
+    // REQ-2026-046 fix 轮（2026-12-15 人裁裁定 b）：本文件 probe 集在一切真实配置下
+    // 都是 rules 单目标（nextjs 无 M06/M04 面），原「normalize 后骨架全等」比对
+    // 断言是 length<2 静默空转（假绿，CT-i63 同款）——摘除（守卫测试钉住禁回填）。
 
     // 表无 id 列——list 行附加派生 id `cr-<obj>-<param>`（nextjs 首创、POST/single
     // 同形；tech-req tr- 面同批修，2026-11-22）。终审修3：nextjs 路由已删，
@@ -99,28 +94,8 @@ describe.skipIf(!live)(
       }
     });
 
-    it("404 envelope shape 全等", () => {
-      const drop = [
-        "code",
-        "message",
-        "error",
-        "error_description",
-        "details",
-        "path",
-        "timestamp",
-        "traceId",
-      ];
-      const divergences = compareBodies(probes, targets, drop);
-      expect(divergences, `\n${formatDivergences(divergences)}\n`).toEqual([]);
-    });
-
-    it("status 全等", () => {
-      const divergences = compareAll(probes, targets);
-      expect(
-        divergences.filter((d) => d.kind === "status"),
-        `\n${formatDivergences(divergences)}\n`,
-      ).toEqual([]);
-    });
+    // REQ-2026-046 fix 轮：原「404 envelope shape 全等」「status 全等」两比对断言
+    // 同为 rules 单目标空转，随裁定 b 摘除（见文件头守卫注记）。
   },
 );
 

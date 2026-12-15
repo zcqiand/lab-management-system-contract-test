@@ -2,7 +2,7 @@
 //
 // SSOT: routes/print.tsp M06.F11 报告打印渲染。
 // target 定格 [print]：print 是独立 Java 渲染服务（:5215，X19 扩展槽），其他后端
-// 无 print 路由 → 单目标不比对（compareAll 单目标 no-op），断言按 print 仓行为直接钉死。
+// 无 print 路由 → 单目标无比对面（oracle 钉死 nextjs，REQ-2026-046），断言按 print 仓行为直接钉死。
 //
 // 鉴权：print 是 resource server 形状（无登录端点）——Bearer 走 CT 侧 HS256 fixture
 // 铸 token（src/print-token.ts，LAB_JWT_SECRET/LAB_JWT_ISSUER env 注入，与 print

@@ -5,8 +5,9 @@
 //
 // SSOT: calc.tsp M06.F10 公式求值与记录复现。
 // target 定格 [rules]：calc 归 rules canonical（R2 裁定——verdict 归服务），
-// nextjs 无 calc 路由（src/app/api 下无 calc 目录）→ 单目标不比对
-// （compareAll 单目标 no-op），断言按规则仓行为直接钉死；nextjs calc 面
+// nextjs 无 calc 路由（src/app/api 下无 calc 目录）→ 单目标无比对面
+// （REQ-2026-046 fix 轮：oracle 钉死 nextjs 后 rules 单目标进比对=显式错，
+// 故本文件从不调比对函数，断言按规则仓行为直接钉死）；nextjs calc 面
 // 若未来落契约，target 扩容另批。
 //
 // 查找式 wire + 2026-11-25 人裁双标准解耦：请求 = {parameterCode,

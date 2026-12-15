@@ -1,19 +1,20 @@
-// M96.F02 — /api/inspection/{specialties,objects,parameters,standards} + 4 个 link 列表 四方比对（Phase 1）。
+// M06.F01-F04 — /api/inspection/{specialties,objects,parameters,standards} + 4 个 link 列表（Phase 1，rules 单目标）。
 //
 // SSOT: inspection-dictionary.tsp M06.F01/F02/F03/F04 + 4 junction link/unlink。
 // 4 个 list 端点 page/pageSize/total/items + 4 个 junction list 端点。
 // 本文件只覆盖 GET list；create/update/delete/link/unlink 是 Phase 2 写端点。
+//
+// REQ-2026-046 fix 轮（2026-12-15 人裁裁定 b）：原「normalize 后骨架全等」四方比对断言摘除——
+// 本域 probe 集在一切真实配置下都是 rules 单目标，比对是 length<2 静默空转（假绿，CT-i63
+// 同款）；oracle 钉死 nextjs 后无 M06/M04 比对面，守卫 tests/m06-no-compare.guard.test.ts
+// 钉住禁回填。describe 标题含 fn 锚不动（trace/fnReporter 面）。
 //
 // **L2 SSOT 覆盖解析器（check_ssot_coverage.mjs）只扫字面字符串 const 与字面 describe 标题**：
 // 不能用 `for...of` 循环生成 describe 标题（源码里 `${table.id}` 是字面 `${`、不会被插值）。
 // 8 个端点必须手写 8 段。
 import { beforeAll, describe, expect, it } from "vitest";
 
-import {
-  compareBodies,
-  formatDivergences,
-  type Probe,
-} from "../src/compare.js";
+import { type Probe } from "../src/compare.js";
 import { expectAllGone, probeAll } from "../src/http.js";
 import { withLiveExecSuite } from "../src/live-floor.js";
 import { m06Targets, type Target, selectedTargets } from "../src/targets.js";
@@ -34,11 +35,9 @@ const live = targets.length >= 1;
 // rules 服务，前端直连——本文件 8 个端点全部只剩 rules target 断言（单目标）。
 // 历史注记：2026-11-24 终审修3 曾剔除 nextjs 三件套（迁移域 30 路由物理删除）；
 // 2026-11-23 剔除 rules（当时 specialties/objects 未落地）——批① 承接后翻转。
-// 注：过滤后 targets <2 时骨架比对空转（compareBodies 对 probes<2 返回 []）——
-// 单目标下 200/envelope 断言面仍有效，骨架比对空转待批② 后端摘面后随批清理。
+// 注（REQ-2026-046 fix 轮更新）：原「targets <2 时骨架比对空转」的挂账注记随裁定 b
+// 摘除比对断言一并销账——200/envelope 断言面保留，比对空转不再存在。
 const rulesOnly = targets.filter((t) => t.name === "rules");
-// 注：过滤后 targets <2 时骨架比对空转（compareBodies 对 probes<2 返回 []）——
-// 剔除集只影响比对 oracle 数，不影响 200/envelope 断言面。
 
 function assertPageList(probes: Probe[], label: string) {
   for (const p of probes) {
@@ -61,14 +60,6 @@ function assertStatus200(probes: Probe[], label: string) {
   ).toEqual([]);
 }
 
-function assertBodies(probes: Probe[]) {
-  // wrapDict：pageSize 缺省 = total（数据派生）。aspnetcore memory 空仓 ≠ PG total
-  // → 跨 provider 恒不等，与 items/total 同列 drop。
-  const drop = ["items", "total", "pageSize"];
-  const divergences = compareBodies(probes, targets, drop);
-  expect(divergences, `\n${formatDivergences(divergences)}\n`).toEqual([]);
-}
-
 describe.skipIf(!live)(
   `M96.F02.I01 GET ${PATH_SPECIALTIES} 四方比对 / M01.F05.I01`,
   () => {
@@ -80,8 +71,6 @@ describe.skipIf(!live)(
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "specialties"));
     it("Page envelope 必填", () => assertPageList(probes, "specialties"));
-    it("normalize 后骨架全等（items/total 漂移，drop）", () =>
-      assertBodies(probes));
   },
 );
 
@@ -96,8 +85,6 @@ describe.skipIf(!live)(
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "objects"));
     it("Page envelope 必填", () => assertPageList(probes, "objects"));
-    it("normalize 后骨架全等（items/total 漂移，drop）", () =>
-      assertBodies(probes));
   },
 );
 
@@ -112,8 +99,6 @@ describe.skipIf(!live)(
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "parameters"));
     it("Page envelope 必填", () => assertPageList(probes, "parameters"));
-    it("normalize 后骨架全等（items/total 漂移，drop）", () =>
-      assertBodies(probes));
   },
 );
 
@@ -128,8 +113,6 @@ describe.skipIf(!live)(
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "standards"));
     it("Page envelope 必填", () => assertPageList(probes, "standards"));
-    it("normalize 后骨架全等（items/total 漂移，drop）", () =>
-      assertBodies(probes));
   },
 );
 
@@ -144,8 +127,6 @@ describe.skipIf(!live)(
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "specialty-object"));
     it("Page envelope 必填", () => assertPageList(probes, "specialty-object"));
-    it("normalize 后骨架全等（items/total 漂移，drop）", () =>
-      assertBodies(probes));
   },
 );
 
@@ -160,8 +141,6 @@ describe.skipIf(!live)(
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "object-parameter"));
     it("Page envelope 必填", () => assertPageList(probes, "object-parameter"));
-    it("normalize 后骨架全等（items/total 漂移，drop）", () =>
-      assertBodies(probes));
   },
 );
 
@@ -176,8 +155,6 @@ describe.skipIf(!live)(
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "object-standard"));
     it("Page envelope 必填", () => assertPageList(probes, "object-standard"));
-    it("normalize 后骨架全等（items/total 漂移，drop）", () =>
-      assertBodies(probes));
   },
 );
 
@@ -194,8 +171,6 @@ describe.skipIf(!live)(
       assertStatus200(probes, "standard-parameter"));
     it("Page envelope 必填", () =>
       assertPageList(probes, "standard-parameter"));
-    it("normalize 后骨架全等（items/total 漂移，drop）", () =>
-      assertBodies(probes));
   },
 );
 
