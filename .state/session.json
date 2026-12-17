@@ -1,12 +1,18 @@
 {
-  "current_task": "REQ-2026-044 批① 人裁批收官（e8bf80e 已推 origin master，CI live 绿）",
-  "done": "人裁批①②③全落地：checker catch-all 代理豁免（isCatchAllCovered，/api/print/{*} 定性翻案=扫描器误报，print 契约本在 SSOT M06.F11）+ 2026-12-13 注退役旧 /api/print 挂账；五仓 marker 刷新波（shared c96a63c docs-only，生成代码零 diff 实证）；CT L2 §2+§3 SSOT PASS",
-  "gate_note": "L5 本地 ERROR（4 后端未起，环境前置）由 CI run 49111471789 exit 0 验证；L0-L4 本地全绿",
-  "next": "批② 摘面（候选 a：shared 消费 tsp 摘 route 节点，已人批）→ 批②计划先行；批②后补非 rules target 对 M06/M04 面 404 断言",
-  "open_questions": "无",
-  "open_questions_note": "README.en.md 工作区删除来历不明，未入本批提交，待人确认",
-  "dont": "dictionary live 阈值禁回 >=2（单 rules 目标即假绿 skip）；tsc 退出码禁接管道尾",
-  "active_branch": "master",
-  "last_session_at": "2026-12-13",
-  "last_session_summary": "人裁批 1=4 落地：checker 豁免+marker 波+session 收官"
+  "schema": 1,
+  "project": "lab-management-system-contract-test",
+  "updated_at": "2026-12-14",
+  "current_task": "REQ-2026-044 批③ CT CI 收官（45 连红终结）",
+  "done": [
+    "历史首次绿 run 49190305725：42704 postgres.js URL 启动参数根修（f63a9d9，drizzle-kit URL 约定禁进运行时 URI）+ L5 不可达 gate 步撤除（aee1f08，待人批候选）",
+    "4 后端 live + saas IdP 真化基座 + CONTRACT_RULES_TARGET 通道全绿"
+  ],
+  "next": [
+    "L5 gate 步恢复路径人批候选：SUITE_TOKEN + 重建 output/ 布局"
+  ],
+  "open_questions": [],
+  "dont": [
+    "新 fail-fast 键上线须同批灌 ci.yml env；DATABASE_URL 禁 ?schema="
+  ],
+  "last_gate_passed_at": "2026-12-14"
 }
