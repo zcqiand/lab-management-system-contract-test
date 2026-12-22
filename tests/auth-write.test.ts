@@ -19,9 +19,18 @@ import {
   SEED_USER,
 } from "../src/http.js";
 import { mintLabToken } from "../src/lab-token.js";
-import { type Target, selectedTargets } from "../src/targets.js";
+import { type Target, m06Targets, selectedTargets } from "../src/targets.js";
 
-const targets: Target[] = selectedTargets();
+const baseTargets: Target[] = selectedTargets();
+// 靶面 = selectedTargets ∪ rules 通道（m06Targets）：full tier 的 CONTRACT_TARGETS
+// 不含 rules（独立通道，2026-12-14 REQ-2026-044 批③引入），只迭代 selectedTargets
+// 会让本文件全部 rules 腿（refresh/require-tenant 严格档 + logout/switch-tenant/
+// sso.callback declared_gap 404 钉）静默不跑——2026-12-22 满档 live-floor 定性
+// 实锤（M96.F02.I06 组塌缩 {nextjs} 单靶，gate L5 红）。去重按 name。
+const targets: Target[] = [
+  ...baseTargets,
+  ...m06Targets().filter((t) => !baseTargets.some((x) => x.name === t.name)),
+];
 const live = targets.length >= 2;
 
 // refresh 真路径目标（Task 3 rules + Task 5 nextjs）：缺字段 → 401（ADR-0019）
@@ -402,7 +411,7 @@ const TENANT_GUARD_PROBE_PATH: Record<string, string> = {
 };
 
 describe.skipIf(!live)(
-  "M96.F02.I06 require-tenant 401/403 分档 / M00.F01.I02",
+  "M96.F02.I06 require-tenant 401/403 分档 / M00.F01.I01",
   () => {
     for (const target of targets) {
       if (!TENANT_GUARD_TARGETS.has(target.name)) continue;

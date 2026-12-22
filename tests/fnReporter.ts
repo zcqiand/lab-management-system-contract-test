@@ -139,9 +139,40 @@ export function computeLiveFloor(
   } else if (groups.size === 0) {
     executed = 0;
   } else {
-    executed = Math.min(...[...groups.values()].map((s) => s.size));
+    // v9（2026-12-22 人批「fnReporter 豁免」）：单服务通道 describe 豁免。
+    // ADR-0040 floor≥2 前提 = 每个 live describe 都是 ≥2 靶比对（REQ-2026-014
+    // 「下限为什么是 2」）；M06/M04 收敛 rules 单目标（ADR-0062 批④ 2026-12-13
+    // 人裁，比对调用守卫禁回填）+ print canonical 单目标（REQ-2026-046）后，
+    // 通道 describe 天然单靶——满档首航 2026-12-22 实付（vitest 600/600 绿而
+    // gate L5 live-floor 红）。distinct 靶集 ⊆ 通道面的 describe 不进 min；
+    // 存在非豁免组时 min 只算非豁免组（多靶比对面塌缩检测不变），无非豁免组
+    // 时回退全量 min（宁警勿静）。schema 不变，suite 门零改动。
+    const entries = [...groups.entries()];
+    const nonExempt = entries.filter(([, targets]) => !isSingleChannelSuite(targets));
+    const pool = nonExempt.length > 0 ? nonExempt : entries;
+    executed = Math.min(...pool.map(([, targets]) => targets.size));
   }
   return { declared, effective, executed_per_describe_min: executed };
+}
+
+/** 单服务通道面：M06/M04 rules + M06.F11 print canonical（裁定天然单靶）∪
+ * CONTRACT_RULES_TARGET / CONTRACT_PRINT_TARGET 环境通道声明。导出仅为单测可达。 */
+export function isSingleChannelSuite(targets: Set<string>): boolean {
+  const channel = new Set<string>(["rules", "print"]);
+  for (const raw of [
+    process.env.CONTRACT_RULES_TARGET,
+    process.env.CONTRACT_PRINT_TARGET,
+  ]) {
+    if (!raw) continue;
+    for (const n of raw.split(",")) {
+      const name = n.trim();
+      if (name) channel.add(name);
+    }
+  }
+  for (const t of targets) {
+    if (!channel.has(t)) return false;
+  }
+  return true;
 }
 
 export interface LiveProbeDecision {

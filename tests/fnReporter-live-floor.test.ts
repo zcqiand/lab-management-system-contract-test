@@ -49,6 +49,28 @@ describe("computeLiveFloor（v8，ADR-0040）", () => {
     });
   });
 
+  // v9（2026-12-22 人批「fnReporter 豁免」）：M06/M04 rules 单目标（ADR-0062 批④）
+  // + print canonical 单目标（REQ-2026-046）的 describe 天然单靶——ADR-0040 floor≥2
+  // 前提（每个 live describe 都是 ≥2 靶比对）对通道域不成立，满档首航实付
+  // （vitest 600/600 绿而 gate L5 live-floor 红）。豁免面=distinct 靶集 ⊆
+  // {rules,print}∪环境通道声明；有非豁免组时 min 只算非豁免组。
+  it("live + 单服务通道 describe（rules/print）→ 豁免，min 只算多靶比对 describe", () => {
+    seedJsonl(
+      [
+        JSON.stringify({ suite: "A", target: "nextjs", status: 200 }),
+        JSON.stringify({ suite: "A", target: "aspnetcore", status: 200 }),
+        JSON.stringify({ suite: "M06rules", target: "rules", status: 200 }),
+        JSON.stringify({ suite: "M06print", target: "print", status: 200 }),
+      ].join("\n"),
+    );
+    expect(computeLiveFloor("live", 3, 3).executed_per_describe_min).toBe(2);
+  });
+
+  it("live + 全部为通道 describe → 回退全量 min（宁警勿静，不因豁免生造绿灯）", () => {
+    seedJsonl(JSON.stringify({ suite: "R", target: "rules", status: 200 }));
+    expect(computeLiveFloor("live", 3, 3).executed_per_describe_min).toBe(1);
+  });
+
   it("live + 文件缺失 → null（side channel 故障，门侧只警不红）", () => {
     expect(computeLiveFloor("live", 3, 3)).toEqual({
       declared: 3,

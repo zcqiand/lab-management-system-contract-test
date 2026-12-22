@@ -23,7 +23,7 @@ import {
 } from "../src/http.js";
 import { withLiveExecSuite } from "../src/live-floor.js";
 import { mintPrintToken } from "../src/print-token.js";
-import { type Target, selectedTargets } from "../src/targets.js";
+import { type Target, printDomainTargets } from "../src/targets.js";
 
 const PATH_RENDER = "/api/print/render";
 const PATH_TEMPLATES = "/api/print/templates";
@@ -33,10 +33,11 @@ const PATH_SCHEMA_MISSING =
 const PATH_SCHEMA_105 = "/api/print/templates/105/schema";
 const TEMPLATE_CODE = "105";
 
-const targets: Target[] = selectedTargets().filter((t) =>
-  // print 归 print canonical（独立渲染服务；家族其余后端无 print 路由）
-  ["print"].includes(t.name),
-);
+// print 归 print canonical（独立渲染服务；家族其余后端无 print 路由）——
+// 靶面走 printDomainTargets()（CONTRACT_TARGETS ∩ print ∪ CONTRACT_PRINT_TARGET
+// 通道，2026-12-22）：print 不能进 CONTRACT_TARGETS（比对测试全量吃
+// selectedTargets，print 无业务路由=全 404 红），通道化同 rulesTargets 同形。
+const targets: Target[] = printDomainTargets();
 const live = targets.length >= 1;
 
 describe.skipIf(!live)(`M06.F11.I01 POST ${PATH_RENDER} 四方比对 / print 单目标钉值`, () => {

@@ -101,3 +101,37 @@ export function m06Targets(all: Target[] = selectedTargets()): Target[] {
   );
   return [...direct, ...extra];
 }
+
+/**
+ * print 域靶面（M06.F11：PDF 渲染归 print canonical 独立服务，家族其余后端无
+ * print 路由——2026-12-22 满档首航实锤：print.test.ts 原走 selectedTargets()
+ * 过滤 print，而 print 不能进 CONTRACT_TARGETS（比对测试全量吃 selectedTargets，
+ * print 无业务路由=全 404 红），声明 7 靶下必 skip=10 撞 live skip=0 硬门）。
+ * = CONTRACT_TARGETS 里的 print ∪ CONTRACT_PRINT_TARGET 声明通道（去重，同形
+ * rulesTargets/m06Targets）。设置了但名字不认识 → 抛错，不静默忽略（fail-fast
+ * 同 selectedTargets）。
+ */
+export function printTargets(raw = process.env.CONTRACT_PRINT_TARGET): Target[] {
+  if (!raw || raw.trim() === "") return [];
+  const names = raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const unknown = names.filter((n) => !(n in TARGETS));
+  if (unknown.length > 0) {
+    throw new TargetError(
+      `CONTRACT_PRINT_TARGET 里有不认识的目标: ${unknown.join(", ")}。` +
+        `可选: ${Object.keys(TARGETS).join(", ")}`,
+    );
+  }
+  return names.map((n) => TARGETS[n]);
+}
+
+/** print 测试统一入口：CONTRACT_TARGETS 过滤 print + CONTRACT_PRINT_TARGET 通道合并。 */
+export function printDomainTargets(all: Target[] = selectedTargets()): Target[] {
+  const direct = all.filter((t) => t.name === "print");
+  const extra = printTargets().filter(
+    (t) => !direct.some((d) => d.name === t.name),
+  );
+  return [...direct, ...extra];
+}
