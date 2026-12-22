@@ -1,18 +1,28 @@
 {
   "schema": 1,
   "project": "lab-management-system-contract-test",
-  "updated_at": "2026-12-14",
-  "current_task": "REQ-2026-044 批③ CT CI 收官（45 连红终结）",
+  "updated_at": "2026-12-22",
+  "current_task": "满档 live 链 9 后端收官（对齐 saasp 6d40ea9 满档口径）",
   "done": [
-    "历史首次绿 run 49190305725：42704 postgres.js URL 启动参数根修（f63a9d9，drizzle-kit URL 约定禁进运行时 URI）+ L5 不可达 gate 步撤除（aee1f08，待人批候选）",
-    "4 后端 live + saas IdP 真化基座 + CONTRACT_RULES_TARGET 通道全绿"
+    "start-family.sh 4→9 后端（+rules 5214/print 5215，go 补 LAB_SSO_LOGIN_URL，print SERVER_PORT+LAB_JWT_* 同源）",
+    "targets.ts +printTargets/printDomainTargets 专用通道（print 不进 CONTRACT_TARGETS——四方比对面收进必 mass-404）；print.test.ts 靶面切 printDomainTargets",
+    "stack.json trace_env +4 键（RULES/PRINT 通道 + LAB_JWT_SECRET/ISSUER），_work 脚本落盘待人追认",
+    "fnReporter v9 单服务通道豁免（2026-12-22 人裁）：isSingleChannelSuite + 池豁免，TDD 2 例红→绿",
+    "auth-write.test.ts 靶面=selectedTargets∪m06Targets——rules 腿死腿复活（+11 it）；M00.F01.I02 悬空引用→M00.F01.I01",
+    "round-7 终验：613/613 全绿 + skip=0 + mode=live + floor=2 + 84 fn ID 零悬空 + gate 全部通过"
   ],
   "next": [
-    "L5 gate 步恢复路径人批候选：SUITE_TOKEN + 重建 output/ 布局"
+    "push 由人裁（本地提交待推）",
+    "兄弟仓同步候选：saasp CT v9 豁免同形状（先定性 saasp 有无单靶非通道组——其满档 6d40ea9 无豁免过 floor）",
+    "trace_env 四键人追认（stack.json hook 拦 Edit，_work 脚本落盘，saasp 6d40ea9 先例）"
   ],
+  "commits_local_only": true,
   "open_questions": [],
   "dont": [
-    "新 fail-fast 键上线须同批灌 ci.yml env；DATABASE_URL 禁 ?schema="
+    "print 禁进 CONTRACT_TARGETS（四方比对面 mass-404；唯一正门=CONTRACT_PRINT_TARGET 通道）",
+    "gate L5 满档验收必须后端全起时跑（常态 2-3 后端下 standalone gate.py replay=mode=unit 假红，5.139 指纹）；收工勿单独复跑 gate.py",
+    "TaskStop 杀 npm 不杀子进程：5214 tsx/5213 django/5215 print 孤儿占口指纹，收工 netstat 验清",
+    "auth-write 严格腿依赖 LAB_JWT_* env——新 fail-fast 键上线须同批灌 ci.yml"
   ],
-  "last_gate_passed_at": "2026-12-14"
+  "last_gate_passed_at": "2026-12-22"
 }
