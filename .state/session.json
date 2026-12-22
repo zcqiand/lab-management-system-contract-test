@@ -13,7 +13,6 @@
   ],
   "next": [
     "push 由人裁（本地提交待推）",
-    "兄弟仓同步候选：saasp CT v9 豁免同形状（先定性 saasp 有无单靶非通道组——其满档 6d40ea9 无豁免过 floor）",
     "trace_env 四键人追认（stack.json hook 拦 Edit，_work 脚本落盘，saasp 6d40ea9 先例）"
   ],
   "commits_local_only": true,
