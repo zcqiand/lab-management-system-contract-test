@@ -6,14 +6,12 @@
   "done": [
     "start-family.sh 4→9 后端（+rules 5214/print 5215，go 补 LAB_SSO_LOGIN_URL，print SERVER_PORT+LAB_JWT_* 同源）",
     "targets.ts +printTargets/printDomainTargets 专用通道（print 不进 CONTRACT_TARGETS——四方比对面收进必 mass-404）；print.test.ts 靶面切 printDomainTargets",
-    "stack.json trace_env +4 键（RULES/PRINT 通道 + LAB_JWT_SECRET/ISSUER），_work 脚本落盘待人追认",
+    "stack.json trace_env +4 键（RULES/PRINT 通道 + LAB_JWT_SECRET/ISSUER），_work 脚本落盘——已追认 2026-12-23 人批",
     "fnReporter v9 单服务通道豁免（2026-12-22 人裁）：isSingleChannelSuite + 池豁免，TDD 2 例红→绿",
     "auth-write.test.ts 靶面=selectedTargets∪m06Targets——rules 腿死腿复活（+11 it）；M00.F01.I02 悬空引用→M00.F01.I01",
     "round-7 终验：613/613 全绿 + skip=0 + mode=live + floor=2 + 84 fn ID 零悬空 + gate 全部通过"
   ],
-  "next": [
-    "trace_env 四键人追认（stack.json hook 拦 Edit，_work 脚本落盘，saasp 6d40ea9 先例）"
-  ],
+  "next": [],
   "commits_local_only": false,
   "pushed_at": "2026-12-23（人批 push：lab CT 3 笔 03ae53c/ec9ab63/6677869 → origin/master c34b239..6677869；连带 21 子仓 + suite master 8 笔同波推毕）",
   "open_questions": [],
