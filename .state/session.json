@@ -12,10 +12,10 @@
     "round-7 终验：613/613 全绿 + skip=0 + mode=live + floor=2 + 84 fn ID 零悬空 + gate 全部通过"
   ],
   "next": [
-    "push 由人裁（本地提交待推）",
     "trace_env 四键人追认（stack.json hook 拦 Edit，_work 脚本落盘，saasp 6d40ea9 先例）"
   ],
-  "commits_local_only": true,
+  "commits_local_only": false,
+  "pushed_at": "2026-12-23（人批 push：lab CT 3 笔 03ae53c/ec9ab63/6677869 → origin/master c34b239..6677869；连带 21 子仓 + suite master 8 笔同波推毕）",
   "open_questions": [],
   "dont": [
     "print 禁进 CONTRACT_TARGETS（四方比对面 mass-404；唯一正门=CONTRACT_PRINT_TARGET 通道）",
