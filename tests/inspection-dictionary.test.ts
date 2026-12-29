@@ -71,6 +71,20 @@ describe.skipIf(!live)(
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "specialties"));
     it("Page envelope 必填", () => assertPageList(probes, "specialties"));
+    it(
+      "nameI18n 五语孪生透出（refdata-i18n ①数据孪生）：基行 items[].nameI18n.en 存在且非空",
+      () => {
+        const probe = probes.find((p) => p.target === "rules");
+        const items =
+          (probe?.body as { items?: Record<string, unknown>[] })?.items ?? [];
+        expect(items.length).toBeGreaterThan(0);
+        for (const row of items) {
+          const i18n = row.nameI18n as Record<string, string> | undefined;
+          expect(i18n, `行 ${String(row.code)} 缺 nameI18n`).toBeDefined();
+          expect(i18n?.en, `行 ${String(row.code)} nameI18n.en 空`).toBeTruthy();
+        }
+      },
+    );
   },
 );
 
