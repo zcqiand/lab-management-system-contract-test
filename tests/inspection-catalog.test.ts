@@ -162,6 +162,33 @@ describe.skipIf(!live)(
     it("分页 defaults 全等（page=0, pageSize=20）", () =>
       assertDefaults(probes, "grades"));
     it("seed 首行 shape（code）", () => assertCodeShape(probes, "grades"));
+    // refdata-i18n ①数据孪生（Task 7 契约扩面）：nameI18n/remarkI18n 存在形状钉
+    // ——未灌译文 toDto 剔 null=键缺席（optional 语义），在键必为对象且值全
+    // string；硬存在钉挂 Task 10/11 译文落库同批转真。
+    it("nameI18n/remarkI18n 存在形状（在键必对象，基列仍在）", () => {
+      const probe = probes.find((p) => p.target === "rules");
+      const items =
+        (probe?.body as { items?: Record<string, unknown>[] })?.items ?? [];
+      expect(items.length).toBeGreaterThan(0);
+      for (const row of items) {
+        expect(row.name, `行 ${String(row.code)} 缺基列 name`).toBeDefined();
+        for (const key of ["nameI18n", "remarkI18n"]) {
+          const twin = row[key];
+          if (twin === undefined) continue;
+          expect(
+            twin !== null && typeof twin === "object" && !Array.isArray(twin),
+            `行 ${String(row.code)} ${key} 应是对象（实得 ${typeof twin}）`,
+          ).toBe(true);
+          for (const [locale, v] of Object.entries(
+            twin as Record<string, unknown>,
+          )) {
+            expect(typeof v, `行 ${String(row.code)} ${key}.${locale}`).toBe(
+              "string",
+            );
+          }
+        }
+      }
+    });
   },
 );
 

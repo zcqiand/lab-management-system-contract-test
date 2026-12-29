@@ -99,6 +99,37 @@ describe.skipIf(!live)(
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "objects"));
     it("Page envelope 必填", () => assertPageList(probes, "objects"));
+    // refdata-i18n ①数据孪生（Task 7 契约扩面）：nameI18n/sourceProjectNameI18n
+    // 存在形状钉——未灌译文 toDto 剔 null=键缺席（optional 语义），在键必为对象
+    // 且值全 string；硬存在钉挂 Task 10/11 译文落库同批转真。
+    it("nameI18n/sourceProjectNameI18n 存在形状（在键必对象，基列仍在）", () => {
+      const probe = probes.find((p) => p.target === "rules");
+      const items =
+        (probe?.body as { items?: Record<string, unknown>[] })?.items ?? [];
+      expect(items.length).toBeGreaterThan(0);
+      for (const row of items) {
+        expect(row.name, `行 ${String(row.code)} 缺基列 name`).toBeDefined();
+        expect(
+          row.sourceProjectName,
+          `行 ${String(row.code)} 缺基列 sourceProjectName`,
+        ).toBeDefined();
+        for (const key of ["nameI18n", "sourceProjectNameI18n"]) {
+          const twin = row[key];
+          if (twin === undefined) continue;
+          expect(
+            twin !== null && typeof twin === "object" && !Array.isArray(twin),
+            `行 ${String(row.code)} ${key} 应是对象（实得 ${typeof twin}）`,
+          ).toBe(true);
+          for (const [locale, v] of Object.entries(
+            twin as Record<string, unknown>,
+          )) {
+            expect(typeof v, `行 ${String(row.code)} ${key}.${locale}`).toBe(
+              "string",
+            );
+          }
+        }
+      }
+    });
   },
 );
 
@@ -113,6 +144,32 @@ describe.skipIf(!live)(
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "parameters"));
     it("Page envelope 必填", () => assertPageList(probes, "parameters"));
+    // refdata-i18n ①数据孪生（Task 7 契约扩面）：nameI18n/unitI18n 存在形状钉
+    // （同 objects 域注释）。
+    it("nameI18n/unitI18n 存在形状（在键必对象，基列仍在）", () => {
+      const probe = probes.find((p) => p.target === "rules");
+      const items =
+        (probe?.body as { items?: Record<string, unknown>[] })?.items ?? [];
+      expect(items.length).toBeGreaterThan(0);
+      for (const row of items) {
+        expect(row.name, `行 ${String(row.code)} 缺基列 name`).toBeDefined();
+        for (const key of ["nameI18n", "unitI18n"]) {
+          const twin = row[key];
+          if (twin === undefined) continue;
+          expect(
+            twin !== null && typeof twin === "object" && !Array.isArray(twin),
+            `行 ${String(row.code)} ${key} 应是对象（实得 ${typeof twin}）`,
+          ).toBe(true);
+          for (const [locale, v] of Object.entries(
+            twin as Record<string, unknown>,
+          )) {
+            expect(typeof v, `行 ${String(row.code)} ${key}.${locale}`).toBe(
+              "string",
+            );
+          }
+        }
+      }
+    });
   },
 );
 

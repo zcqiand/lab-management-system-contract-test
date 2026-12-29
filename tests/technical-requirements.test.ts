@@ -94,6 +94,35 @@ describe.skipIf(!live)(
         }
       }
     });
+
+    // refdata-i18n ①数据孪生（Task 7 契约扩面）：unitI18n/clauseI18n/remarkI18n
+    // 存在形状钉——基行可空（未灌译文 toDto 剔 null=键缺席，optional 语义），
+    // 在键必为对象且值全 string；译文硬存在钉挂 Task 10/11 译文落库同批转真。
+    it("rules list 行 i18n 孪生存在形状（unitI18n/clauseI18n/remarkI18n 在键必对象）", () => {
+      const nx = probes.find((p) => p.target === "rules");
+      if (!nx) return;
+      expect(Array.isArray(nx.body), "rules list 应是数组").toBe(true);
+      const rows = nx.body as Array<Record<string, unknown>>;
+      expect(rows.length, "种子面应非空").toBeGreaterThan(0);
+      for (const r of rows) {
+        for (const key of ["unitI18n", "clauseI18n", "remarkI18n"]) {
+          const twin = r[key];
+          if (twin === undefined) continue;
+          expect(
+            twin !== null && typeof twin === "object" && !Array.isArray(twin),
+            `行 ${r.judgmentStandardCode} ${key} 应是对象（实得 ${typeof twin}）`,
+          ).toBe(true);
+          for (const [locale, v] of Object.entries(
+            twin as Record<string, unknown>,
+          )) {
+            expect(
+              typeof v,
+              `行 ${r.judgmentStandardCode} ${key}.${locale}`,
+            ).toBe("string");
+          }
+        }
+      }
+    });
   },
 );
 
