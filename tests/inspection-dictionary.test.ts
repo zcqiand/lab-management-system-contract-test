@@ -15,7 +15,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { type Probe } from "../src/compare.js";
-import { expectAllGone, probeAll } from "../src/http.js";
+import { expectAllGone, probeAll, probeAllRequest } from "../src/http.js";
 import { withLiveExecSuite } from "../src/live-floor.js";
 import { m06Targets, type Target, selectedTargets } from "../src/targets.js";
 
@@ -64,10 +64,34 @@ describe.skipIf(!live)(
   `M96.F02.I01 GET ${PATH_SPECIALTIES} 四方比对 / M01.F05.I01`,
   () => {
     let probes: Probe[];
+    // refdata-i18n keyword 三路匹配探针（Task 8）：seed 首行 nameI18n.en 为关键词，
+    // en 头与缺头各探一次（en 命中译文=第三路；缺头命中=全扫回退）。
+    let kwEnProbes: Probe[] = [];
+    let kwBareProbes: Probe[] = [];
+    let kwCode = "";
+    let kwEnValue = "";
     beforeAll(async (ctx) => {
-      probes = await withLiveExecSuite(ctx.name, () =>
-        probeAll(rulesOnly, PATH_SPECIALTIES),
-      );
+      probes = await withLiveExecSuite(ctx.name, async () => {
+        const base = await probeAll(rulesOnly, PATH_SPECIALTIES);
+        const items =
+          (base[0]?.body as { items?: Record<string, unknown>[] })?.items ?? [];
+        const first = items[0] as { code?: unknown; nameI18n?: Record<string, string> } | undefined;
+        kwCode = String(first?.code ?? "");
+        kwEnValue = String(first?.nameI18n?.en ?? "");
+        if (kwCode && kwEnValue) {
+          const kwPath = `${PATH_SPECIALTIES}?keyword=${encodeURIComponent(kwEnValue)}`;
+          kwEnProbes = await probeAllRequest(rulesOnly, {
+            method: "GET",
+            path: kwPath,
+            headers: { "accept-language": "en" },
+          });
+          kwBareProbes = await probeAllRequest(rulesOnly, {
+            method: "GET",
+            path: kwPath,
+          });
+        }
+        return base;
+      });
     }, 180_000);
     it("每个目标都返回 200", () => assertStatus200(probes, "specialties"));
     it("Page envelope 必填", () => assertPageList(probes, "specialties"));
@@ -82,6 +106,34 @@ describe.skipIf(!live)(
           const i18n = row.nameI18n as Record<string, string> | undefined;
           expect(i18n, `行 ${String(row.code)} 缺 nameI18n`).toBeDefined();
           expect(i18n?.en, `行 ${String(row.code)} nameI18n.en 空`).toBeTruthy();
+        }
+      },
+    );
+    it(
+      "keyword 三路匹配（refdata-i18n Task 8）：en 头 + en 译文关键词命中该行",
+      () => {
+        expect(kwCode, "seed 首行缺 code/nameI18n.en").toBeTruthy();
+        expect(kwEnValue).toBeTruthy();
+        for (const p of kwEnProbes) {
+          expect(p.status, `${p.target} keyword 探针非 200`).toBe(200);
+          const items = (p.body as { items: Record<string, unknown>[] }).items;
+          expect(
+            items.some((r) => r.code === kwCode),
+            `${p.target} en 头 keyword=${kwEnValue} 未命中行 ${kwCode}`,
+          ).toBe(true);
+        }
+      },
+    );
+    it(
+      "keyword 三路匹配：缺 Accept-Language 头回退全扫，同一 en 关键词仍命中",
+      () => {
+        for (const p of kwBareProbes) {
+          expect(p.status, `${p.target} 缺头 keyword 探针非 200`).toBe(200);
+          const items = (p.body as { items: Record<string, unknown>[] }).items;
+          expect(
+            items.some((r) => r.code === kwCode),
+            `${p.target} 缺头 keyword=${kwEnValue} 未命中行 ${kwCode}`,
+          ).toBe(true);
         }
       },
     );

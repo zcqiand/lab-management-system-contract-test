@@ -216,6 +216,11 @@ export interface ProbeRequestOptions {
   readonly path: string;
   readonly token?: string;
   readonly body?: unknown;
+  /**
+   * 附加请求头（refdata-i18n Task 8：keyword 三路匹配探针要透传
+   * Accept-Language）。与 authorization 合并，调用方键覆盖缺省。
+   */
+  readonly headers?: Record<string, string>;
 }
 
 async function probeWithToken(
@@ -224,9 +229,13 @@ async function probeWithToken(
   path: string,
   token: string,
   body: unknown,
+  extraHeaders?: Record<string, string>,
 ): Promise<Probe> {
   const http = client(target);
-  const headers: Record<string, string> = { authorization: `Bearer ${token}` };
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${token}`,
+    ...extraHeaders,
+  };
   try {
     let res;
     switch (method) {
@@ -268,6 +277,7 @@ export async function probeRequest(
       opts.path,
       opts.token,
       opts.body,
+      opts.headers,
     );
   }
   let res = await probeWithToken(
@@ -276,6 +286,7 @@ export async function probeRequest(
     opts.path,
     await login(target),
     opts.body,
+    opts.headers,
   );
   // 401 自愈：缓存 token 陈旧（后端中途重启/密钥轮换）→ force 重登一次再发。
   // 只对「token 由本函数自取」的路径生效；显式传 token 的调用方语义是「用我给的 token 断言 401」，
@@ -288,6 +299,7 @@ export async function probeRequest(
       opts.path,
       await login(target, true),
       opts.body,
+      opts.headers,
     );
   }
   return res;
