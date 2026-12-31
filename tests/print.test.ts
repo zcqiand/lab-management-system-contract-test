@@ -96,6 +96,31 @@ describe.skipIf(!live)(`M06.F11.I01 POST ${PATH_RENDER} 四方比对 / print 单
     ).toBe("%PDF");
   });
 
+  it("Accept-Language: en 头选英文模板（双 200，bytes ≠ 无头渲染；缺头/乱值头=zh-CN 回归钉在既有无头用例）", async () => {
+    const http = client(targets[0]!);
+    const token = await login(targets[0]!);
+    const post = (headers: Record<string, string>) =>
+      http.post(
+        PATH_RENDER,
+        {
+          templateCode: TEMPLATE_CODE,
+          fields: Object.fromEntries(schemaKeys.map((k) => [k, "ct"])),
+        },
+        {
+          headers: { authorization: `Bearer ${token}`, ...headers },
+          responseType: "arraybuffer",
+        },
+      );
+    const zh = await post({});
+    const en = await post({ "accept-language": "en" });
+    expect(zh.status, `无头 render 期望 200 实得 ${zh.status}`).toBe(200);
+    expect(en.status, `en 头 render 期望 200 实得 ${en.status}`).toBe(200);
+    expect(
+      Buffer.compare(Buffer.from(zh.data as ArrayBuffer), Buffer.from(en.data as ArrayBuffer)),
+      "en 头须选英文模板（bytes 必不等）",
+    ).not.toBe(0);
+  });
+
   it("未知模板码 → 404 TEMPLATE_NOT_FOUND", async () => {
     const probes = await withLiveExecSuite("print-render-404", () =>
       probeAllRequest(targets, {
