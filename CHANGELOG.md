@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+- test(print): **render Accept-Language 行为断言（2026-12-31 六语化批 Task 8，print+nextjs 两仓同批面）**：`tests/print.test.ts` 新 it「Accept-Language: en 头选英文模板（双 200，bytes ≠ 无头渲染）」——printDomainTargets 靶面派生（print 专用通道正门），login() 拿家族 token，`responseType:"arraybuffer"` 双渲染 post 对照 `Buffer.compare(...)).not.toBe(0)`；缺头回归=既有无头渲染腿承担（normalizeLocale null→zh-CN 语义 print 侧已有两钉）。TDD 穿透验证在案：临时反转断言看红（compare=1）再复原看绿（CT 全文件 11/11）。live 验证：print 5215 活体 + CONTRACT_PRINT_TARGET=print 单通道真跑绿。兄弟仓同步清单：print（render AL 选语种 eb3c7f6，同批）；nextjs（代理透传 9eed20a，同批）。
+
 - test(ct): **refdata-i18n 批 Task 8——keyword 三路匹配 live 断言 + 探针 headers 透传通道**：①`src/http.ts` `ProbeRequestOptions` 补 `headers?: Record<string, string>`（probeWithToken 合并 authorization 后调用方键覆盖缺省，三调用点随迁）——keyword 三路匹配探针要透传 Accept-Language；②`tests/inspection-dictionary.test.ts` specialties describe 加两 it（probe 集随 beforeAll withLiveExecSuite 探）：「en 头 + en 译文关键词命中该行」/「缺 Accept-Language 头回退全扫同命中」——关键词自 seed 首行 `nameI18n.en` 动态取（不硬编码种子值），rules 单靶 probeAllRequest。live 验证：rules 5214 活体 + `CONTRACT_RULES_TARGET=rules` 单通道 29/29 全绿（首跑 2 红=brief 三 routes 清单漏 specialties.ts，rules 侧随批接线后绿，Ruling 在 SDD 台账）。兄弟仓同步清单：rules（keywordI18nCond 四 routes 接线同批 commit）；saas-identity-platform-contract-test（同形状 keyword 断言挂 saas 侧 refdata-i18n 批候选，本批不动）。
 
 - test(ct): **refdata-i18n 批 Task 7——四域 i18n 孪生「存在形状」断言（objects/parameters/grades/tech_req）**：objects nameI18n/sourceProjectNameI18n、parameters nameI18n/unitI18n、grades nameI18n/remarkI18n、tech_req unitI18n/clauseI18n/remarkI18n——基列必在 + 在键必对象且值全 string（optional 语义：未灌译文 toDto 剔 null=键缺席）；硬存在钉（en 非空，specialties Task 4 同款）挂 Task 10/11 译文落库同批转真。伴生真缺陷双红在册：rules objects list null 直出（本批断言先证，rules bbb3ee5 修复）。CT gate L0-L5 全绿。兄弟仓同步清单：shared（契约 0776e35）、rules（bbb3ee5）。
